@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+.next/
+out/
+build/
+dist/
+coverage/
+.baileys_auth/
+.wwebjs_auth/
+.wwebjs_cache/
+*-keypair.json
