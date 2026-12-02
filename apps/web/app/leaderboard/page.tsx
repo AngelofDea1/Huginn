@@ -9,7 +9,6 @@ export default function LeaderboardPage() {
       <Navigation />
       <div className="mx-auto max-w-5xl px-6 pb-20 pt-36 lg:px-8">
         <section className="mb-10 max-w-3xl">
-          <p className="mb-3 text-sm font-medium text-primary">Group play</p>
           <h1 className="mb-4 text-4xl font-semibold tracking-tight lg:text-6xl">
             Room leaderboard
           </h1>
@@ -30,7 +29,7 @@ export default function LeaderboardPage() {
             href="/markets"
             className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Explore a sample match
+            Inspect market evidence
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </section>

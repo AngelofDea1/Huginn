@@ -1,14 +1,18 @@
-import { searchMatch, getFixtureSchedule, getMatchDetail, getLiveMatches, getUpcomingMatches } from '../services/txline.js';
+import {
+  searchMatch, getFixtureSchedule, getMatchDetail, getLiveMatches, getUpcomingMatches,
+  buildEvents
+} from '../services/apiFootball.js';
 import { sendMessage } from '../services/whatsapp.js';
 import {
-  registerGroup, getGroup, setGroupStyle, followMatch, unfollowMatch, initMatchState, setVoiceEnabled
+  registerGroup, getGroup, setGroupStyle, followMatch, unfollowMatch, initMatchState,
+  seedMatchEvents, setVoiceEnabled
 } from '../utils/store.js';
 import {
   hasBeenWelcomed, markWelcomed
 } from '../utils/subscriptionStore.js';
 import { log } from '../utils/logger.js';
 import { STYLES, generatePlayerStats } from '../services/ai.js';
-import { sseClient } from '../services/sse.js';
+import { matchEventBus } from '../services/matchEvents.js';
 
 //  Webhook verification (Meta calls this once when you set up the webhook)
 export function verifyWebhook(req, res) {
@@ -98,7 +102,7 @@ export async function routeCommand(from, text, meta = {}) {
     }
 
     // Fake a goal event for the currently followed match
-    sseClient.emit('score_update', {
+    matchEventBus.emit('score_update', {
       FixtureId: parseInt(fixtureId),
       Action: "goal",
       Phase: 2,
@@ -109,7 +113,7 @@ export async function routeCommand(from, text, meta = {}) {
       },
       Data: { Participant: 1 }
     });
-    return sendMessage(from, "⚽ Firing demo goal into the SSE pipeline...");
+    return sendMessage(from, "Firing a demo goal into the match-alert pipeline...");
   }
   if (lower.startsWith('/stats'))                               return handleStats(from, cleanText);
   if (lower.startsWith('/predict')) {
@@ -138,7 +142,7 @@ export async function routeCommand(from, text, meta = {}) {
     }
 
     const { answerFootballQuestion } = await import('../services/ai.js');
-    const { getLiveMatches, getUpcomingMatches } = await import('../services/txline.js');
+    const { getLiveMatches, getUpcomingMatches } = await import('../services/apiFootball.js');
     const group = getGroup(from);
     const style = group?.style || 'hype';
 
@@ -253,6 +257,7 @@ async function handleFollow(from, text) {
     try {
       const detail = await getMatchDetail(String(m.id));
       if (detail?.events?.length) {
+        seedMatchEvents(m.id, buildEvents(detail.events, m));
         log.info(`[follow] Seeded ${detail.events.length} existing events for match ${m.id}`);
       }
     } catch (e) {

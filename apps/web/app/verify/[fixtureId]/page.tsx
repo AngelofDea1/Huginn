@@ -17,8 +17,8 @@ export default async function VerifyPage({
   if (fixtureId !== "demo") notFound();
 
   const evidence = [
-    { icon: Radio, label: "TxLINE score and proof", value: "Not connected" },
-    { icon: CircleCheck, label: "Independent score check", value: "Not connected" },
+    { icon: Radio, label: "Market result source", value: "Not connected" },
+    { icon: CircleCheck, label: "Independent resolution check", value: "Not connected" },
     { icon: FileSearch, label: "On-chain settlement", value: "No transaction" },
   ];
 
@@ -27,26 +27,25 @@ export default async function VerifyPage({
       <Navigation />
       <div className="mx-auto max-w-5xl px-6 pb-20 pt-36 lg:px-8">
         <section className="mb-10 max-w-3xl">
-          <p className="mb-3 text-sm font-medium text-primary">Result evidence</p>
           <h1 className="mb-4 text-4xl font-semibold tracking-tight lg:text-6xl">
-            Verify a result
+            Review market evidence
           </h1>
           <p className="text-lg leading-relaxed text-muted-foreground">
-            Review the score sources, resolver proposal, and settlement transaction.
+            Review the reported outcome, resolution source, and settlement record.
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
-            Demo only. This match has no result or on-chain proof.
+            Preview only. This market has no result or on-chain proof.
           </p>
         </section>
 
         <section className="mb-6 rounded-2xl border border-border bg-card p-6 sm:p-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Sample fixture</h2>
+            <h2 className="text-xl font-semibold">Market evidence</h2>
             <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
               Preview
             </span>
           </div>
-          <p className="text-sm text-muted-foreground">Fixture ID: {fixtureId}</p>
+          <p className="text-sm text-muted-foreground">Reference ID: {fixtureId}</p>
         </section>
 
         <section className="grid gap-4 md:grid-cols-3" aria-label="Result evidence status">
@@ -60,14 +59,14 @@ export default async function VerifyPage({
         </section>
 
         <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Huginn uses a trusted resolver with public evidence. The program does not verify TxLINE proofs itself.
+          Huginn does not resolve markets autonomously in this preview. A live connector must disclose its result source and evidence.
         </p>
 
         <Link
           href="/markets"
           className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
-          Return to match preview
+          Return to markets
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>

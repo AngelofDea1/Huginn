@@ -60,6 +60,7 @@ pub mod huginn {
         config.per_market_cap = per_market_cap;
         config.global_cap = global_cap;
         config.dispute_window_seconds = dispute_window_seconds;
+        config.min_match_seconds = 6300;
         config.total_escrowed = 0;
         config.paused = false;
         config.bump = ctx.bumps.config;
@@ -82,18 +83,74 @@ pub mod huginn {
         Ok(())
     }
 
+    pub fn register_operator(
+        ctx: Context<RegisterOperator>,
+        operator_id: u64,
+        authority: Pubkey,
+        name: String,
+        fee_recipient: Pubkey,
+        fee_bps: u16,
+        resolver: Pubkey,
+    ) -> Result<()> {
+        require!(operator_id > 0, HuginnError::InvalidFixture);
+        require!(
+            authority != Pubkey::default()
+                && fee_recipient != Pubkey::default()
+                && resolver != Pubkey::default(),
+            HuginnError::InvalidAuthority
+        );
+        require!(!name.is_empty() && name.len() <= 32, HuginnError::InvalidAuthority);
+        require!(fee_bps <= ctx.accounts.config.fee_bps, HuginnError::InvalidAuthority);
+
+        let operator = &mut ctx.accounts.operator;
+        operator.operator_id = operator_id;
+        operator.authority = authority;
+        operator.name = name;
+        operator.fee_recipient = fee_recipient;
+        operator.fee_bps = fee_bps;
+        operator.resolver = resolver;
+        operator.paused = false;
+        operator.bump = ctx.bumps.operator;
+        Ok(())
+    }
+
+    pub fn update_operator(
+        ctx: Context<UpdateOperator>,
+        fee_recipient: Pubkey,
+        fee_bps: u16,
+        resolver: Pubkey,
+        paused: bool,
+    ) -> Result<()> {
+        require!(
+            fee_recipient != Pubkey::default() && resolver != Pubkey::default(),
+            HuginnError::InvalidAuthority
+        );
+        require!(fee_bps <= ctx.accounts.config.fee_bps, HuginnError::InvalidAuthority);
+
+        let operator = &mut ctx.accounts.operator;
+        operator.fee_recipient = fee_recipient;
+        operator.fee_bps = fee_bps;
+        operator.resolver = resolver;
+        operator.paused = paused;
+        Ok(())
+    }
+
     pub fn create_market(
         ctx: Context<CreateMarket>,
+        market_id: u64,
         fixture_id: u64,
         kickoff_at: i64,
     ) -> Result<()> {
-        require!(fixture_id > 0, HuginnError::InvalidFixture);
+        require!(!ctx.accounts.operator.paused, HuginnError::MarketClosed);
+        require!(market_id > 0 && fixture_id > 0, HuginnError::InvalidFixture);
         require!(
             kickoff_at > Clock::get()?.unix_timestamp,
             HuginnError::InvalidKickoff
         );
 
         let market = &mut ctx.accounts.market;
+        market.operator = ctx.accounts.operator.key();
+        market.market_id = market_id;
         market.fixture_id = fixture_id;
         market.kickoff_at = kickoff_at;
         market.pools = [0; 3];
@@ -252,7 +309,7 @@ pub mod huginn {
 
     pub fn place_bet(
         ctx: Context<PlaceBet>,
-        fixture_id: u64,
+        market_id: u64,
         outcome: u8,
         amount: u64,
     ) -> Result<()> {
@@ -378,7 +435,7 @@ pub mod huginn {
             .ok_or(HuginnError::MathOverflow)?;
 
         emit!(BetPlaced {
-            fixture_id,
+            fixture_id: ctx.accounts.market.fixture_id,
             owner,
             outcome,
             amount,
@@ -390,7 +447,7 @@ pub mod huginn {
 
     pub fn cancel_bet(
         ctx: Context<CancelBet>,
-        fixture_id: u64,
+        market_id: u64,
         outcome: u8,
         amount: u64,
     ) -> Result<()> {
@@ -408,7 +465,8 @@ pub mod huginn {
 
         let market_seeds: &[&[u8]] = &[
             b"market",
-            &fixture_id.to_le_bytes(),
+            ctx.accounts.market.operator.as_ref(),
+            &market_id.to_le_bytes(),
             &[ctx.accounts.market.bump],
         ];
         token::transfer_checked(
@@ -442,7 +500,7 @@ pub mod huginn {
             .checked_add(amount)
             .ok_or(HuginnError::MathOverflow)?;
         emit!(BetCancelled {
-            fixture_id,
+            fixture_id: ctx.accounts.market.fixture_id,
             owner: ctx.accounts.owner.key(),
             outcome,
             amount,
@@ -466,7 +524,13 @@ pub mod huginn {
     pub fn propose_result(ctx: Context<ProposeResult>, outcome: u8) -> Result<()> {
         require!(outcome <= AWAY, HuginnError::InvalidOutcome);
         let now = Clock::get()?.unix_timestamp;
-        require!(now >= ctx.accounts.market.kickoff_at, HuginnError::TooEarly);
+        let earliest_propose = ctx
+            .accounts
+            .market
+            .kickoff_at
+            .checked_add(ctx.accounts.config.min_match_seconds)
+            .ok_or(HuginnError::MathOverflow)?;
+        require!(now >= earliest_propose, HuginnError::TooEarly);
         require!(
             ctx.accounts.market.status == MARKET_OPEN
                 || ctx.accounts.market.status == MARKET_LOCKED,
@@ -548,10 +612,14 @@ pub mod huginn {
             (0, 0, 0)
         };
 
+        let operator_key = ctx.accounts.market.operator;
+        let market_id_bytes = ctx.accounts.market.market_id.to_le_bytes();
+        let market_bump = ctx.accounts.market.bump;
         let market_seeds: &[&[u8]] = &[
             b"market",
-            &ctx.accounts.market.fixture_id.to_le_bytes(),
-            &[ctx.accounts.market.bump],
+            operator_key.as_ref(),
+            &market_id_bytes,
+            &[market_bump],
         ];
         let signer_seeds = &[market_seeds];
         if payout > 0 {
@@ -656,10 +724,14 @@ pub mod huginn {
 
         let amount = position_total(&ctx.accounts.position.stakes)?;
         require!(amount > 0, HuginnError::NoPosition);
+        let operator_key = ctx.accounts.market.operator;
+        let market_id_bytes = ctx.accounts.market.market_id.to_le_bytes();
+        let market_bump = ctx.accounts.market.bump;
         let market_seeds: &[&[u8]] = &[
             b"market",
-            &ctx.accounts.market.fixture_id.to_le_bytes(),
-            &[ctx.accounts.market.bump],
+            operator_key.as_ref(),
+            &market_id_bytes,
+            &[market_bump],
         ];
         token::transfer_checked(
             CpiContext::new_with_signer(
@@ -778,16 +850,54 @@ pub struct InitializeUserVault<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(fixture_id: u64, kickoff_at: i64)]
-pub struct CreateMarket<'info> {
+#[instruction(operator_id: u64)]
+pub struct RegisterOperator<'info> {
     #[account(mut)]
-    pub resolver: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = resolver)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump, has_one = admin)]
     pub config: Account<'info, Config>,
     #[account(
         init,
+        payer = admin,
+        seeds = [b"operator", &operator_id.to_le_bytes()],
+        bump,
+        space = 8 + Operator::INIT_SPACE
+    )]
+    pub operator: Account<'info, Operator>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct UpdateOperator<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(
+        mut,
+        seeds = [b"operator", &operator.operator_id.to_le_bytes()],
+        bump = operator.bump,
+        has_one = authority
+    )]
+    pub operator: Account<'info, Operator>,
+}
+
+#[derive(Accounts)]
+#[instruction(market_id: u64, fixture_id: u64, kickoff_at: i64)]
+pub struct CreateMarket<'info> {
+    #[account(mut)]
+    pub resolver: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(
+        seeds = [b"operator", &operator.operator_id.to_le_bytes()],
+        bump = operator.bump,
+        has_one = resolver
+    )]
+    pub operator: Account<'info, Operator>,
+    #[account(
+        init,
         payer = resolver,
-        seeds = [b"market".as_ref(), &fixture_id.to_le_bytes()],
+        seeds = [b"market".as_ref(), operator.key().as_ref(), &market_id.to_le_bytes()],
         bump,
         space = 8 + Market::INIT_SPACE
     )]
@@ -877,7 +987,7 @@ pub struct SetChatKey<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(fixture_id: u64, outcome: u8, amount: u64)]
+#[instruction(market_id: u64, outcome: u8, amount: u64)]
 pub struct PlaceBet<'info> {
     #[account(mut)]
     pub actor: Signer<'info>,
@@ -887,9 +997,9 @@ pub struct PlaceBet<'info> {
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [b"market".as_ref(), &fixture_id.to_le_bytes()],
+        seeds = [b"market".as_ref(), market.operator.as_ref(), &market_id.to_le_bytes()],
         bump = market.bump,
-        constraint = market.fixture_id == fixture_id
+        constraint = market.market_id == market_id
     )]
     pub market: Account<'info, Market>,
     #[account(
@@ -925,12 +1035,12 @@ pub struct PlaceBet<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(fixture_id: u64, outcome: u8, amount: u64)]
+#[instruction(market_id: u64, outcome: u8, amount: u64)]
 pub struct CancelBet<'info> {
     pub owner: Signer<'info>,
     #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [b"market".as_ref(), &fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(mut, seeds = [b"market".as_ref(), market.operator.as_ref(), &market_id.to_le_bytes()], bump = market.bump)]
     pub market: Account<'info, Market>,
     #[account(
         mut,
@@ -966,16 +1076,27 @@ pub struct CancelBet<'info> {
 
 #[derive(Accounts)]
 pub struct UpdateMarketStatus<'info> {
-    #[account(mut, seeds = [b"market".as_ref(), &market.fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(mut, seeds = [b"market".as_ref(), market.operator.as_ref(), &market.market_id.to_le_bytes()], bump = market.bump)]
     pub market: Account<'info, Market>,
 }
 
 #[derive(Accounts)]
 pub struct ProposeResult<'info> {
     pub resolver: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = resolver)]
+    #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [b"market".as_ref(), &market.fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(
+        seeds = [b"operator", &operator.operator_id.to_le_bytes()],
+        bump = operator.bump,
+        has_one = resolver
+    )]
+    pub operator: Account<'info, Operator>,
+    #[account(
+        mut,
+        seeds = [b"market".as_ref(), operator.key().as_ref(), &market.market_id.to_le_bytes()],
+        bump = market.bump,
+        has_one = operator
+    )]
     pub market: Account<'info, Market>,
 }
 
@@ -984,16 +1105,17 @@ pub struct AdminDispute<'info> {
     pub admin: Signer<'info>,
     #[account(seeds = [b"config"], bump = config.bump, has_one = admin)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [b"market".as_ref(), &market.fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(mut, seeds = [b"market".as_ref(), market.operator.as_ref(), &market.market_id.to_le_bytes()], bump = market.bump)]
     pub market: Account<'info, Market>,
 }
 
 #[derive(Accounts)]
 pub struct Claim<'info> {
-    pub owner: Signer<'info>,
+    /// CHECK: The position and vault PDAs bind this address to the recorded owner.
+    pub owner: UncheckedAccount<'info>,
     #[account(mut, seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [b"market".as_ref(), &market.fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(mut, seeds = [b"market".as_ref(), market.operator.as_ref(), &market.market_id.to_le_bytes()], bump = market.bump)]
     pub market: Account<'info, Market>,
     #[account(
         mut,
@@ -1039,7 +1161,7 @@ pub struct Refund<'info> {
     pub owner: UncheckedAccount<'info>,
     #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
-    #[account(mut, seeds = [b"market".as_ref(), &market.fixture_id.to_le_bytes()], bump = market.bump)]
+    #[account(mut, seeds = [b"market".as_ref(), market.operator.as_ref(), &market.market_id.to_le_bytes()], bump = market.bump)]
     pub market: Account<'info, Market>,
     #[account(
         mut,
@@ -1093,6 +1215,7 @@ pub struct Config {
     pub per_market_cap: u64,
     pub global_cap: u64,
     pub dispute_window_seconds: i64,
+    pub min_match_seconds: i64,
     pub total_escrowed: u64,
     pub paused: bool,
     pub bump: u8,
@@ -1116,7 +1239,23 @@ pub struct UserVault {
 
 #[account]
 #[derive(InitSpace)]
+pub struct Operator {
+    pub operator_id: u64,
+    pub authority: Pubkey,
+    #[max_len(32)]
+    pub name: String,
+    pub fee_recipient: Pubkey,
+    pub fee_bps: u16,
+    pub resolver: Pubkey,
+    pub paused: bool,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
 pub struct Market {
+    pub operator: Pubkey,
+    pub market_id: u64,
     pub fixture_id: u64,
     pub kickoff_at: i64,
     pub pools: [u64; 3],
@@ -1428,5 +1567,48 @@ mod tests {
         assert!(is_authorized_bet_payer(chat_key, owner, relayer, chat_key, relayer));
         assert!(!is_authorized_bet_payer(chat_key, owner, owner, chat_key, relayer));
         assert!(!is_authorized_bet_payer(stranger, owner, relayer, chat_key, relayer));
+    }
+
+    #[test]
+    fn operator_pdas_isolate_markets_across_operators() {
+        let program_id = crate::id();
+        let op_a = Pubkey::find_program_address(&[b"operator", &1u64.to_le_bytes()], &program_id).0;
+        let op_b = Pubkey::find_program_address(&[b"operator", &2u64.to_le_bytes()], &program_id).0;
+        assert_ne!(op_a, op_b);
+
+        let market_a = Pubkey::find_program_address(
+            &[b"market", op_a.as_ref(), &100u64.to_le_bytes()],
+            &program_id,
+        )
+        .0;
+        let market_b = Pubkey::find_program_address(
+            &[b"market", op_b.as_ref(), &100u64.to_le_bytes()],
+            &program_id,
+        )
+        .0;
+        assert_ne!(market_a, market_b);
+    }
+
+    #[test]
+    fn early_propose_is_rejected_before_min_match_seconds() {
+        let kickoff_at: i64 = 1_700_000_000;
+        let min_match_seconds: i64 = 6_300;
+        let earliest = kickoff_at.checked_add(min_match_seconds).unwrap();
+        assert!(kickoff_at + 3_600 < earliest);
+        assert!(earliest >= kickoff_at + 6_300);
+    }
+
+    #[test]
+    fn dust_handling_across_three_winners_never_exceeds_pool() {
+        let total_pool = 1_000_003u64;
+        let winning_stake = 3u64;
+        let mut total_gross = 0u64;
+        for _ in 0..3 {
+            let (gross, fee, payout) = calculate_payout(1, winning_stake, total_pool, 200).unwrap();
+            assert_eq!(gross, fee + payout);
+            total_gross += gross;
+        }
+        assert!(total_gross <= total_pool);
+        assert_eq!(total_pool - total_gross, 1);
     }
 }

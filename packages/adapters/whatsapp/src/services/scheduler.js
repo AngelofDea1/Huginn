@@ -1,4 +1,4 @@
-import { getUpcomingMatches, getMatchOdds, formatOdds } from './txline.js';
+import { getUpcomingMatches } from './apiFootball.js';
 import { notifyMatchGroups } from './whatsapp.js';
 import { getGroupsFollowingMatch, getMatchState, updateMatchState } from '../utils/store.js';
 import { persistMatchScore, getPersistedMatchScore } from '../utils/subscriptionStore.js';

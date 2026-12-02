@@ -1,12 +1,14 @@
 # Telegram adapter
 
-The webhook is a read-only pilot. `/live` and `/schedule` read fixtures from `HUGINN_API_URL`; `/markets` shows upcoming fixtures as previews only. Wallet linking and betting are disabled.
+The adapter verifies the configured webhook secret and handles private wallet-link/profile interactions. `/bet` opens the web flow, where a user would confirm an action with their own wallet. It does not sign or submit a bet from chat. Market connector support and a deployed on-chain market are not available yet.
 
-See the root [integration setup guide](../../../INTEGRATION_SETUP.md) for the steps to create a bot, configure Render secrets, deploy, and register its webhook.
+`/live` and `/schedule` read fixture data from `HUGINN_API_URL`. Wallet profiles use `HUGINN_PROFILE_API_URL` and the shared `HUGINN_INTERNAL_API_TOKEN`.
+
+See the root [integration setup guide](../../../INTEGRATION_SETUP.md) for provider credentials, deployment settings, and current limits.
 
 ## Local setup
 
-Copy `.env.example` to `.env`, then set `TELEGRAM_BOT_TOKEN`, a private `TELEGRAM_WEBHOOK_SECRET`, and `HUGINN_API_URL`. Do not commit `.env` or paste credentials into chat.
+Copy `.env.example` to `.env`, then set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `HUGINN_API_URL`, `HUGINN_PROFILE_API_URL`, and `HUGINN_INTERNAL_API_TOKEN`. Do not commit `.env` or paste credentials into chat.
 
 Run the service:
 
@@ -19,8 +21,6 @@ After deploying the service behind HTTPS, set `TELEGRAM_WEBHOOK_URL` to its `/te
 ```sh
 npm run set-webhook --workspace=@huginn/telegram-adapter
 ```
-
-This registration command was not run. The adapter cannot place bets. Wallet linking, Turnkey signing, market reads, and transaction simulation still need implementation and devnet testing.
 
 Run adapter tests with:
 

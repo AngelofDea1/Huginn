@@ -30,7 +30,7 @@ export function WalletVault() {
   const [config, setConfig] = useState<Config | null>(null);
   const [vault, setVault] = useState<UserVault | null>(null);
   const [hasVault, setHasVault] = useState(false);
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -251,6 +251,7 @@ export function WalletVault() {
               type="number"
               min="0.000001"
               step="0.01"
+              placeholder="Enter amount"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"

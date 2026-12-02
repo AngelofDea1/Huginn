@@ -8,5 +8,6 @@
 
 export * from "./config";
 export * from "./market";
+export * from "./operator";
 export * from "./position";
 export * from "./userVault";

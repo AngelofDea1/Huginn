@@ -38,12 +38,15 @@ import {
 import {
   getConfigCodec,
   getMarketCodec,
+  getOperatorCodec,
   getPositionCodec,
   getUserVaultCodec,
   type Config,
   type ConfigArgs,
   type Market,
   type MarketArgs,
+  type Operator,
+  type OperatorArgs,
   type Position,
   type PositionArgs,
   type UserVault,
@@ -62,9 +65,11 @@ import {
   getPlaceBetInstructionAsync,
   getProposeResultInstructionAsync,
   getRefundInstructionAsync,
+  getRegisterOperatorInstructionAsync,
   getRevokeChatKeyInstructionAsync,
   getSetChatKeyInstructionAsync,
   getSetPausedInstructionAsync,
+  getUpdateOperatorInstructionAsync,
   getUpdateRiskConfigInstructionAsync,
   getWithdrawInstructionAsync,
   parseCancelBetInstruction,
@@ -79,9 +84,11 @@ import {
   parsePlaceBetInstruction,
   parseProposeResultInstruction,
   parseRefundInstruction,
+  parseRegisterOperatorInstruction,
   parseRevokeChatKeyInstruction,
   parseSetChatKeyInstruction,
   parseSetPausedInstruction,
+  parseUpdateOperatorInstruction,
   parseUpdateRiskConfigInstruction,
   parseWithdrawInstruction,
   type CancelBetAsyncInput,
@@ -105,23 +112,28 @@ import {
   type ParsedPlaceBetInstruction,
   type ParsedProposeResultInstruction,
   type ParsedRefundInstruction,
+  type ParsedRegisterOperatorInstruction,
   type ParsedRevokeChatKeyInstruction,
   type ParsedSetChatKeyInstruction,
   type ParsedSetPausedInstruction,
+  type ParsedUpdateOperatorInstruction,
   type ParsedUpdateRiskConfigInstruction,
   type ParsedWithdrawInstruction,
   type PlaceBetAsyncInput,
   type ProposeResultAsyncInput,
   type RefundAsyncInput,
+  type RegisterOperatorAsyncInput,
   type RevokeChatKeyAsyncInput,
   type SetChatKeyAsyncInput,
   type SetPausedAsyncInput,
+  type UpdateOperatorAsyncInput,
   type UpdateRiskConfigAsyncInput,
   type WithdrawAsyncInput,
 } from "../instructions";
 import {
   findConfigPda,
   findMarketPda,
+  findOperatorPda,
   findPositionPda,
   findUserVaultPda,
 } from "../pdas";
@@ -132,6 +144,7 @@ export const HUGINN_PROGRAM_ADDRESS =
 export enum HuginnAccount {
   Config,
   Market,
+  Operator,
   Position,
   UserVault,
 }
@@ -161,6 +174,17 @@ export function identifyHuginnAccount(
     )
   ) {
     return HuginnAccount.Market;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([219, 31, 188, 145, 69, 139, 204, 117]),
+      ),
+      0,
+    )
+  ) {
+    return HuginnAccount.Operator;
   }
   if (
     containsBytes(
@@ -335,9 +359,11 @@ export enum HuginnInstruction {
   PlaceBet,
   ProposeResult,
   Refund,
+  RegisterOperator,
   RevokeChatKey,
   SetChatKey,
   SetPaused,
+  UpdateOperator,
   UpdateRiskConfig,
   Withdraw,
 }
@@ -482,6 +508,17 @@ export function identifyHuginnInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([49, 242, 151, 125, 212, 136, 31, 89]),
+      ),
+      0,
+    )
+  ) {
+    return HuginnInstruction.RegisterOperator;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([193, 52, 137, 25, 250, 249, 211, 109]),
       ),
       0,
@@ -510,6 +547,17 @@ export function identifyHuginnInstruction(
     )
   ) {
     return HuginnInstruction.SetPaused;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([183, 158, 123, 149, 124, 150, 45, 226]),
+      ),
+      0,
+    )
+  ) {
+    return HuginnInstruction.UpdateOperator;
   }
   if (
     containsBytes(
@@ -579,6 +627,9 @@ export type ParsedHuginnInstruction<
       instructionType: HuginnInstruction.Refund;
     } & ParsedRefundInstruction<TProgram>)
   | ({
+      instructionType: HuginnInstruction.RegisterOperator;
+    } & ParsedRegisterOperatorInstruction<TProgram>)
+  | ({
       instructionType: HuginnInstruction.RevokeChatKey;
     } & ParsedRevokeChatKeyInstruction<TProgram>)
   | ({
@@ -587,6 +638,9 @@ export type ParsedHuginnInstruction<
   | ({
       instructionType: HuginnInstruction.SetPaused;
     } & ParsedSetPausedInstruction<TProgram>)
+  | ({
+      instructionType: HuginnInstruction.UpdateOperator;
+    } & ParsedUpdateOperatorInstruction<TProgram>)
   | ({
       instructionType: HuginnInstruction.UpdateRiskConfig;
     } & ParsedUpdateRiskConfigInstruction<TProgram>)
@@ -683,6 +737,13 @@ export function parseHuginnInstruction<TProgram extends string>(
         ...parseRefundInstruction(instruction),
       };
     }
+    case HuginnInstruction.RegisterOperator: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: HuginnInstruction.RegisterOperator,
+        ...parseRegisterOperatorInstruction(instruction),
+      };
+    }
     case HuginnInstruction.RevokeChatKey: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -702,6 +763,13 @@ export function parseHuginnInstruction<TProgram extends string>(
       return {
         instructionType: HuginnInstruction.SetPaused,
         ...parseSetPausedInstruction(instruction),
+      };
+    }
+    case HuginnInstruction.UpdateOperator: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: HuginnInstruction.UpdateOperator,
+        ...parseUpdateOperatorInstruction(instruction),
       };
     }
     case HuginnInstruction.UpdateRiskConfig: {
@@ -740,6 +808,8 @@ export type HuginnPluginAccounts = {
     SelfFetchFunctions<ConfigArgs, Config>;
   market: ReturnType<typeof getMarketCodec> &
     SelfFetchFunctions<MarketArgs, Market>;
+  operator: ReturnType<typeof getOperatorCodec> &
+    SelfFetchFunctions<OperatorArgs, Operator>;
   position: ReturnType<typeof getPositionCodec> &
     SelfFetchFunctions<PositionArgs, Position>;
   userVault: ReturnType<typeof getUserVaultCodec> &
@@ -801,6 +871,11 @@ export type HuginnPluginInstructions = {
     input: RefundAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getRefundInstructionAsync> & SelfPlanAndSendFunctions;
+  registerOperator: (
+    input: RegisterOperatorAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRegisterOperatorInstructionAsync> &
+    SelfPlanAndSendFunctions;
   revokeChatKey: (
     input: RevokeChatKeyAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -816,6 +891,11 @@ export type HuginnPluginInstructions = {
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getSetPausedInstructionAsync> &
     SelfPlanAndSendFunctions;
+  updateOperator: (
+    input: UpdateOperatorAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getUpdateOperatorInstructionAsync> &
+    SelfPlanAndSendFunctions;
   updateRiskConfig: (
     input: UpdateRiskConfigAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -830,9 +910,10 @@ export type HuginnPluginInstructions = {
 
 export type HuginnPluginPdas = {
   config: typeof findConfigPda;
-  market: typeof findMarketPda;
   userVault: typeof findUserVaultPda;
   position: typeof findPositionPda;
+  market: typeof findMarketPda;
+  operator: typeof findOperatorPda;
 };
 
 export type HuginnPluginRequirements = ClientWithRpc<
@@ -853,6 +934,7 @@ export function huginnProgram(
         accounts: {
           config: addSelfFetchFunctions(client, getConfigCodec()),
           market: addSelfFetchFunctions(client, getMarketCodec()),
+          operator: addSelfFetchFunctions(client, getOperatorCodec()),
           position: addSelfFetchFunctions(client, getPositionCodec()),
           userVault: addSelfFetchFunctions(client, getUserVaultCodec()),
         },
@@ -956,6 +1038,14 @@ export function huginnProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          registerOperator: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRegisterOperatorInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           revokeChatKey: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -976,6 +1066,14 @@ export function huginnProgram(
             addSelfPlanAndSendFunctions(
               client,
               getSetPausedInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          updateOperator: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getUpdateOperatorInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -1003,11 +1101,6 @@ export function huginnProgram(
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),
-          market: (seeds, pdaConfig) =>
-            findMarketPda(seeds, {
-              programAddress:
-                pdaConfig?.programAddress ?? config.programAddress,
-            }),
           userVault: (seeds, pdaConfig) =>
             findUserVaultPda(seeds, {
               programAddress:
@@ -1015,6 +1108,16 @@ export function huginnProgram(
             }),
           position: (seeds, pdaConfig) =>
             findPositionPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          market: (seeds, pdaConfig) =>
+            findMarketPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          operator: (seeds, pdaConfig) =>
+            findOperatorPda(seeds, {
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),

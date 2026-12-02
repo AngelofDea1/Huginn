@@ -15,6 +15,8 @@ import {
   fetchEncodedAccounts,
   fixDecoderSize,
   fixEncoderSize,
+  getAddressDecoder,
+  getAddressEncoder,
   getArrayDecoder,
   getArrayEncoder,
   getBytesDecoder,
@@ -57,6 +59,8 @@ export function getMarketDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type Market = {
   discriminator: ReadonlyUint8Array;
+  operator: Address;
+  marketId: bigint;
   fixtureId: bigint;
   kickoffAt: bigint;
   pools: Array<bigint>;
@@ -70,6 +74,8 @@ export type Market = {
 };
 
 export type MarketArgs = {
+  operator: Address | HasAddress;
+  marketId: number | bigint;
   fixtureId: number | bigint;
   kickoffAt: number | bigint;
   pools: Array<number | bigint>;
@@ -87,6 +93,8 @@ export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
+      ["operator", getAddressEncoder()],
+      ["marketId", getU64Encoder()],
       ["fixtureId", getU64Encoder()],
       ["kickoffAt", getI64Encoder()],
       ["pools", getArrayEncoder(getU64Encoder(), { size: 3 })],
@@ -106,6 +114,8 @@ export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
 export function getMarketDecoder(): FixedSizeDecoder<Market> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
+    ["operator", getAddressDecoder()],
+    ["marketId", getU64Decoder()],
     ["fixtureId", getU64Decoder()],
     ["kickoffAt", getI64Decoder()],
     ["pools", getArrayDecoder(getU64Decoder(), { size: 3 })],
@@ -194,5 +204,5 @@ export async function fetchAllMaybeMarket(
 }
 
 export function getMarketSize(): number {
-  return 83;
+  return 123;
 }

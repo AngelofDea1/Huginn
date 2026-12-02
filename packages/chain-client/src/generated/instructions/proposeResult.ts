@@ -58,6 +58,7 @@ export type ProposeResultInstruction<
   TProgram extends string = typeof HUGINN_PROGRAM_ADDRESS,
   TAccountResolver extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
+  TAccountOperator extends string | AccountMeta<string> = string,
   TAccountMarket extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
@@ -71,6 +72,9 @@ export type ProposeResultInstruction<
       TAccountConfig extends string
         ? ReadonlyAccount<TAccountConfig>
         : TAccountConfig,
+      TAccountOperator extends string
+        ? ReadonlyAccount<TAccountOperator>
+        : TAccountOperator,
       TAccountMarket extends string
         ? WritableAccount<TAccountMarket>
         : TAccountMarket,
@@ -115,10 +119,12 @@ export function getProposeResultInstructionDataCodec(): FixedSizeCodec<
 export type ProposeResultAsyncInput<
   TAccountResolver extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
 > = {
   resolver: TAccountResolver;
   config?: TAccountConfig;
+  operator: TAccountOperator;
   market: TAccountMarket;
   outcome: ProposeResultInstructionDataArgs["outcome"];
 };
@@ -126,12 +132,14 @@ export type ProposeResultAsyncInput<
 export async function getProposeResultInstructionAsync<
   TAccountResolver extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TProgramAddress extends Address = typeof HUGINN_PROGRAM_ADDRESS,
 >(
   input: ProposeResultAsyncInput<
     TAccountResolver,
     TAccountConfig,
+    TAccountOperator,
     TAccountMarket
   >,
   config?: {
@@ -147,6 +155,10 @@ export async function getProposeResultInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountConfig,
       InstructionAccountInputAddress<TAccountConfig>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMarket,
@@ -172,6 +184,11 @@ export async function getProposeResultInstructionAsync<
       isWritable: false,
     },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
+    operator: {
+      value: input.operator ?? null,
+      isSigner: false,
+      isWritable: false,
+    },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
@@ -191,6 +208,7 @@ export async function getProposeResultInstructionAsync<
     accounts: [
       getAccountMeta("resolver", accounts.resolver),
       getAccountMeta("config", accounts.config),
+      getAccountMeta("operator", accounts.operator),
       getAccountMeta("market", accounts.market),
     ],
     data: getProposeResultInstructionDataEncoder().encode(
@@ -208,6 +226,10 @@ export async function getProposeResultInstructionAsync<
       InstructionAccountInputAddress<TAccountConfig>
     >,
     ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
+    >,
+    ResolvedInstructionAccountMeta<
       TAccountMarket,
       InstructionAccountInputAddress<TAccountMarket>
     >
@@ -217,10 +239,12 @@ export async function getProposeResultInstructionAsync<
 export type ProposeResultInput<
   TAccountResolver extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
 > = {
   resolver: TAccountResolver;
   config: TAccountConfig;
+  operator: TAccountOperator;
   market: TAccountMarket;
   outcome: ProposeResultInstructionDataArgs["outcome"];
 };
@@ -228,10 +252,16 @@ export type ProposeResultInput<
 export function getProposeResultInstruction<
   TAccountResolver extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TProgramAddress extends Address = typeof HUGINN_PROGRAM_ADDRESS,
 >(
-  input: ProposeResultInput<TAccountResolver, TAccountConfig, TAccountMarket>,
+  input: ProposeResultInput<
+    TAccountResolver,
+    TAccountConfig,
+    TAccountOperator,
+    TAccountMarket
+  >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
   },
@@ -244,6 +274,10 @@ export function getProposeResultInstruction<
   ResolvedInstructionAccountMeta<
     TAccountConfig,
     InstructionAccountInputAddress<TAccountConfig>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountOperator,
+    InstructionAccountInputAddress<TAccountOperator>
   >,
   ResolvedInstructionAccountMeta<
     TAccountMarket,
@@ -268,6 +302,11 @@ export function getProposeResultInstruction<
       isWritable: false,
     },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
+    operator: {
+      value: input.operator ?? null,
+      isSigner: false,
+      isWritable: false,
+    },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
@@ -282,6 +321,7 @@ export function getProposeResultInstruction<
     accounts: [
       getAccountMeta("resolver", accounts.resolver),
       getAccountMeta("config", accounts.config),
+      getAccountMeta("operator", accounts.operator),
       getAccountMeta("market", accounts.market),
     ],
     data: getProposeResultInstructionDataEncoder().encode(
@@ -299,6 +339,10 @@ export function getProposeResultInstruction<
       InstructionAccountInputAddress<TAccountConfig>
     >,
     ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
+    >,
+    ResolvedInstructionAccountMeta<
       TAccountMarket,
       InstructionAccountInputAddress<TAccountMarket>
     >
@@ -313,7 +357,8 @@ export type ParsedProposeResultInstruction<
   accounts: {
     resolver: TAccountMetas[0];
     config: TAccountMetas[1];
-    market: TAccountMetas[2];
+    operator: TAccountMetas[2];
+    market: TAccountMetas[3];
   };
   data: ProposeResultInstructionData;
 };
@@ -326,12 +371,12 @@ export function parseProposeResultInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedProposeResultInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 3) {
+  if (instruction.accounts.length < 4) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 3,
+        expectedAccountMetas: 4,
       },
     );
   }
@@ -346,6 +391,7 @@ export function parseProposeResultInstruction<
     accounts: {
       resolver: getNextAccount(),
       config: getNextAccount(),
+      operator: getNextAccount(),
       market: getNextAccount(),
     },
     data: getProposeResultInstructionDataDecoder().decode(instruction.data),

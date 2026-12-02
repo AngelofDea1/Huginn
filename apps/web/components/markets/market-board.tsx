@@ -36,6 +36,7 @@ type MarketResponse = {
   cluster?: string;
   usdcMint?: Address;
   perUserCap?: string;
+  feeBps?: number;
   markets?: MarketPreview[];
   fixtures?: Array<{ id: string | null; home: string; away: string; kickoff: string }>;
   error?: string;
@@ -115,7 +116,7 @@ export function MarketBoard() {
     }
 
     const outcome = selectedOutcome[market.fixtureId];
-    const amount = parseUsdcAmount(amounts[market.fixtureId] ?? "5");
+    const amount = parseUsdcAmount(amounts[market.fixtureId] ?? "");
     if (outcome === undefined || amount === null) {
       setError("Choose an outcome and enter a valid USDC amount.");
       return;
@@ -229,7 +230,7 @@ export function MarketBoard() {
       <div className="space-y-4">
         {data?.markets?.map((market) => {
           const selected = selectedOutcome[market.fixtureId];
-          const amount = amounts[market.fixtureId] ?? "5";
+          const amount = amounts[market.fixtureId] ?? "";
           const reviewing = reviewMarket === market.fixtureId;
           return (
             <article key={market.fixtureId} className="rounded-2xl border border-border bg-background p-5">
@@ -275,6 +276,7 @@ export function MarketBoard() {
                     type="number"
                     min="0.000001"
                     step="0.01"
+                    placeholder="Enter amount"
                     value={amount}
                     onChange={(event) => {
                       setAmounts((current) => ({ ...current, [market.fixtureId]: event.target.value }));
@@ -302,9 +304,16 @@ export function MarketBoard() {
                   </button>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
-                    <p className="text-xs text-muted-foreground">
-                      {formatUsdcAmount(parseUsdcAmount(amount) ?? BigInt(0))} USDC on {selected === undefined ? "your pick" : outcomes[selected]} · simulation runs before the wallet asks you to sign.
-                    </p>
+                    <div className="w-full rounded-xl border border-border bg-background p-3 text-xs leading-relaxed text-muted-foreground">
+                      <p>Market: Huginn reference match pool</p>
+                      <p>Match: {market.home} vs {market.away}</p>
+                      <p>Outcome: {selected === undefined ? "not selected" : outcomes[selected]}</p>
+                      <p>Stake: {formatUsdcAmount(parseUsdcAmount(amount) ?? BigInt(0))} USDC</p>
+                      <p>
+                        Protocol fee: {typeof data.feeBps === "number" ? `${(data.feeBps / 100).toFixed(2)}% of profit at claim` : "not available"}.
+                        {" "}No fee is charged on the stake. The wallet shows the network fee before signing.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => void placeBet(market)}

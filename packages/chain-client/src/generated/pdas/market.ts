@@ -7,6 +7,7 @@
  */
 
 import {
+  getAddressEncoder,
   getBytesEncoder,
   getProgramDerivedAddress,
   getU64Encoder,
@@ -16,7 +17,8 @@ import {
 } from "@solana/kit";
 
 export type MarketSeeds = {
-  fixtureId: number | bigint;
+  operator: Address | HasAddress;
+  marketId: number | bigint;
 };
 
 export async function findMarketPda(
@@ -35,7 +37,8 @@ export async function findMarketPda(
     programAddress,
     seeds: [
       getBytesEncoder().encode(new Uint8Array([109, 97, 114, 107, 101, 116])),
-      getU64Encoder().encode(seeds.fixtureId),
+      getAddressEncoder().encode(seeds.operator),
+      getU64Encoder().encode(seeds.marketId),
     ],
   });
 }

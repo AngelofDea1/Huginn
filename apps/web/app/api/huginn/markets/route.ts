@@ -4,6 +4,7 @@ import {
   fetchMaybeMarket,
   findConfigPda,
   findMarketPda,
+  findOperatorPda,
   HUGINN_PROGRAM_ADDRESS,
 } from "@huginn/chain-client";
 import { fetchFixtureFeed } from "@huginn/core/fixtures";
@@ -50,10 +51,14 @@ export async function GET() {
     }
 
     const config = maybeConfig.data;
+    const [operatorAddress] = await findOperatorPda({ operatorId: 1n });
     const marketResults = await Promise.all(
       fixtures.map(async (fixture) => {
-        const fixtureId = BigInt(fixture.id!);
-        const [marketAddress] = await findMarketPda({ fixtureId });
+        const marketId = BigInt(fixture.id!);
+        const [marketAddress] = await findMarketPda({
+          operator: operatorAddress,
+          marketId,
+        });
         const maybeMarket = await fetchMaybeMarket(rpc, marketAddress);
         if (
           !maybeMarket.exists ||
@@ -83,6 +88,7 @@ export async function GET() {
         cluster: "devnet",
         usdcMint: config.usdcMint,
         perUserCap: String(config.perUserCap),
+        feeBps: config.feeBps,
         markets: marketResults.filter((market) => market !== null),
         fixtures,
       },

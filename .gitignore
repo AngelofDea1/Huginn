@@ -1,7 +1,13 @@
 node_modules/
 .env
 .env.*
+*.env
 !.env.example
+session*
+auth_info*
+creds*
+*-keypair.json
+*keypair*.json
 .DS_Store
 .vscode/mcp.json
 *.tsbuildinfo

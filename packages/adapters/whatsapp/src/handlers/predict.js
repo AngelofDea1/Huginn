@@ -1,7 +1,7 @@
 import { getGroup, getAllGroups } from '../utils/store.js';
 import { persistGroup } from '../utils/subscriptionStore.js';
 import { sendMessage } from '../services/whatsapp.js';
-import { getFixtureSchedule } from '../services/txline.js';
+import { getFixtureSchedule } from '../services/apiFootball.js';
 
 export async function handlePredictCommand(from, senderJid, pushName, args) {
   let group = getGroup(from);

@@ -17,6 +17,7 @@
     "test:whatsapp": "npm run test --workspace @huginn/whatsapp-adapter",
     "test:telegram": "npm run test --workspace @huginn/telegram-adapter",
     "test:discord": "npm run test --workspace @huginn/discord-adapter",
+    "check": "npm test && cd apps/web && npx tsc --noEmit && npm run lint && cd ../.. && NO_DNA=1 cargo test -p huginn --lib",
     "build:web": "npm run build --workspace @huginn/web",
     "generate:chain-client": "NO_DNA=1 anchor build && node scripts/generate-chain-client.js",
     "build:program": "NO_DNA=1 anchor build",

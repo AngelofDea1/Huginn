@@ -16,9 +16,8 @@ export default async function LinkPage({
       <Navigation />
       <div className="mx-auto max-w-4xl px-6 pb-20 pt-36 lg:px-8">
         <div className="mb-8 max-w-2xl">
-          <p className="mb-3 text-sm font-medium text-primary">Wallet link</p>
           <h1 className="mb-4 text-4xl font-semibold tracking-tight lg:text-5xl">
-            Connect your chat to your wallet.
+            Link your chat and wallet.
           </h1>
           <p className="text-base leading-relaxed text-muted-foreground">
             Review the message in your wallet and sign only if you started this link from your own Huginn chat.

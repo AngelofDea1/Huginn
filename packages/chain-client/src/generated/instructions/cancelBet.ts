@@ -40,19 +40,13 @@ import {
 import {
   getAccountMetaFactory,
   getAddressFromResolvedInstructionAccount,
-  getNonNullResolvedInstructionInput,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import {
-  findConfigPda,
-  findMarketPda,
-  findPositionPda,
-  findUserVaultPda,
-} from "../pdas";
+import { findConfigPda, findPositionPda, findUserVaultPda } from "../pdas";
 import { HUGINN_PROGRAM_ADDRESS } from "../programs";
 
 export const CANCEL_BET_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -114,13 +108,13 @@ export type CancelBetInstruction<
 
 export type CancelBetInstructionData = {
   discriminator: ReadonlyUint8Array;
-  fixtureId: bigint;
+  marketId: bigint;
   outcome: number;
   amount: bigint;
 };
 
 export type CancelBetInstructionDataArgs = {
-  fixtureId: number | bigint;
+  marketId: number | bigint;
   outcome: number;
   amount: number | bigint;
 };
@@ -129,7 +123,7 @@ export function getCancelBetInstructionDataEncoder(): FixedSizeEncoder<CancelBet
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["fixtureId", getU64Encoder()],
+      ["marketId", getU64Encoder()],
       ["outcome", getU8Encoder()],
       ["amount", getU64Encoder()],
     ]),
@@ -140,7 +134,7 @@ export function getCancelBetInstructionDataEncoder(): FixedSizeEncoder<CancelBet
 export function getCancelBetInstructionDataDecoder(): FixedSizeDecoder<CancelBetInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["fixtureId", getU64Decoder()],
+    ["marketId", getU64Decoder()],
     ["outcome", getU8Decoder()],
     ["amount", getU64Decoder()],
   ]);
@@ -172,14 +166,14 @@ export type CancelBetAsyncInput<
 > = {
   owner: TAccountOwner;
   config?: TAccountConfig;
-  market?: TAccountMarket;
+  market: TAccountMarket;
   userVault?: TAccountUserVault;
   position?: TAccountPosition;
   marketTokenAccount?: TAccountMarketTokenAccount;
   userVaultTokenAccount?: TAccountUserVaultTokenAccount;
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
-  fixtureId: CancelBetInstructionDataArgs["fixtureId"];
+  marketId: CancelBetInstructionDataArgs["marketId"];
   outcome: CancelBetInstructionDataArgs["outcome"];
   amount: CancelBetInstructionDataArgs["amount"];
 };
@@ -308,17 +302,6 @@ export async function getCancelBetInstructionAsync<
   // Resolve default values.
   if (!accounts.config.value) {
     accounts.config.value = await findConfigPda({ programAddress });
-  }
-  if (!accounts.market.value) {
-    accounts.market.value = await findMarketPda(
-      {
-        fixtureId: getNonNullResolvedInstructionInput(
-          "fixtureId",
-          args.fixtureId,
-        ),
-      },
-      { programAddress },
-    );
   }
   if (!accounts.userVault.value) {
     accounts.userVault.value = await findUserVaultPda(
@@ -485,7 +468,7 @@ export type CancelBetInput<
   userVaultTokenAccount: TAccountUserVaultTokenAccount;
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
-  fixtureId: CancelBetInstructionDataArgs["fixtureId"];
+  marketId: CancelBetInstructionDataArgs["marketId"];
   outcome: CancelBetInstructionDataArgs["outcome"];
   amount: CancelBetInstructionDataArgs["amount"];
 };

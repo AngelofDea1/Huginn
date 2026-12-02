@@ -8,7 +8,7 @@ import Link from "next/link";
 const STORAGE_KEY = "huginn_setup_preview_v2";
 const LEGACY_STORAGE_KEY = "huginn_setup_preview_v1";
 
-const channels = ["Telegram", "Discord", "WhatsApp"] as const;
+const channels = ["Telegram", "Discord"] as const;
 const teams = ["All matches", "Brazil", "Nigeria", "Argentina", "England"] as const;
 const eventTypes = ["Market status changes", "Live match events", "Market resolution"] as const;
 
@@ -117,6 +117,7 @@ export function SetupWizard() {
         const parsed: unknown = JSON.parse(stored);
         const normalized = isSetupPreferences(parsed) ? parsed : migrateLegacyPreferences(parsed);
         if (!normalized) {
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrates a saved browser preference error after mount.
           setError("Saved preferences could not be read.");
         } else {
           setPreferences(normalized);

@@ -138,12 +138,21 @@ export function initMatchState(matchId, data) {
 }
 
 /**
- * Call this when someone follows a match that is already in progress.
- * Score-based dedup is now used (not event IDs), so this is a safe no-op.
- * Kept for API compatibility with webhook.js.
+ * Records provider events already present when a user starts following a live match.
  */
 export function seedMatchEvents(matchId, currentEvents = []) {
-  // No-op: baseline seeding is handled by Redis persistMatchScore in matchPoller.js
+  const state = matchState.get(String(matchId));
+  if (!state) return;
+  const lastSeq = currentEvents.reduce(
+    (latest, event) => Math.max(latest, Number.isSafeInteger(event.Seq) ? event.Seq : 0),
+    state.lastSeq ?? 0,
+  );
+  matchState.set(String(matchId), {
+    ...state,
+    lastSeq,
+    seeded: true,
+    lastUpdated: Date.now(),
+  });
 }
 
 // Kept for API compatibility — score-based dedup replaced event-ID dedup

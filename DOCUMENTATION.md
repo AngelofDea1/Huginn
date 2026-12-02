@@ -1,56 +1,56 @@
 # Huginn product direction and architecture
 
-Huginn is prototyping a first-party Solana football prediction market for group chats, with one pari-mutuel pool per fixture shared across rooms. Wallet linking and chat betting are not live.
+Huginn is building a chat-first interface for multiple Solana prediction markets.
 
-The existing WhatsApp match-alert bot is the starting product. The Anchor program and the new Next.js pages are prototypes. The web preview does not connect wallets, chats, score sources, or submit transactions.
+## Product model
 
-## Product surfaces
+- One Huginn identity belongs to a person and can link a wallet, chat identities, and preferences.
+- A chat is a room. A group can have an active market; a direct message can switch markets.
+- Every market-related message and confirmation identifies the market, event, outcome, amount, and fee when those values are available.
+- A user's portfolio is grouped by market.
+- Huginn routes requests and notifications. It does not custody user funds. Wallets sign transactions and market programs control funds.
+- Equivalent events across markets should produce one alert that names the relevant markets.
 
-- `/markets`: sample home/draw/away pool and chat bet preview.
-- `/wallet`: planned wallet, chat-link, and chat-key limit flow.
-- `/setup`: browser-only match alert preferences.
-- `/leaderboard`: room-level rankings, not connected to on-chain data.
-- `/verify/demo`: evidence page layout, with no live fixture or proof.
-- `/integrations`: chat platform rollout and product flow, not a partner market API.
+## Current implementation
 
-## Monorepo
+- `/` explains the product and its two audiences.
+- `/integrations` describes the market connection flow. It does not register partners.
+- `/docs` contains a proposed connector contract, not a released SDK.
+- `/playground` is a local chat simulation. It does not call a chat API, market connector, or wallet.
+- `/markets` reads the existing first-party devnet reference market. External connectors are not active.
+- `/wallet` supports wallet identity linking and exposes the separate Anchor vault prototype. The program is not deployed to devnet.
+- `/setup` saves alert and response preferences locally and, when authenticated, to the wallet profile.
+- `/link` verifies a one-time wallet message for a chat-link request.
+- `/verify/demo` is an evidence-page preview without a market result or settlement transaction.
 
-- `programs/huginn`: Anchor program. It creates a program vault, caps deposits and pool size, authorizes limited chat keys, and records pools and settlement.
-- `packages/core`: shared pool math and domain rules.
-- `packages/adapters/whatsapp`: existing match-alert bot and retained static website.
-- `apps/web`: Next.js product preview. Wallet and live chat integrations are not enabled.
-- `packages/adapters/telegram`: authenticated Telegram Bot API webhook with pilot/status replies; wallet linking and bets are disabled.
-- `packages/data` is planned. Discord and WhatsApp betting, wallet linking, market indexing, score feeds, and independent final-score checks remain to be integrated.
+Telegram and Discord adapters include private wallet-link/profile interactions and a web link for wallet-confirmed market actions. WhatsApp remains a separate football-alert service. The new web app no longer proxies the retired browser chat endpoints.
 
-Messaging adapters should only carry user requests and notifications. They must not receive seed phrases or private keys. The program is the source of truth for balances, stakes, pool totals, status, and payouts. Telegram is planned first, Discord next, and WhatsApp betting only after platform validation.
+## Connector proposal
 
-## Delegated signing boundary
+A market connector should provide:
 
-The selected design uses a separate Turnkey-managed chat signer per user. The user's wallet must authorize that signer's public key and on-chain limits; it retains withdrawal and revocation control. The chat signer must only place bets within the program's cap and expiry rules. Turnkey is not configured in this prototype, and no wallet-linking or signing path is live.
+- Market list with identity, outcomes, status, and resolution rules.
+- Quotes for a selected outcome and amount.
+- An unsigned transaction for the user's wallet to review and sign.
+- Positions for a wallet, grouped by market.
+- Result events with reviewable resolution evidence.
 
-## On-chain accounts and rules
+The connector SDK, partner onboarding, and external market integrations are not implemented. The first-party Anchor match-pool program is a separate reference prototype, not a generic market connector.
 
-- `Config`: admin, resolver, relayer, USDC mint, fee recipient, hard-capped fee, deposit/pool caps, pause state, and total escrowed funds.
-- `Market`: TxLINE fixture ID, kickoff, three pools (home/draw/away), result, dispute deadline, and lifecycle status.
-- `UserVault`: user-owned authority record, balances, and optional capped, expiring chat key.
-- `Position`: a user's stakes for one market.
+## Identity and data flow
 
-Only the wallet owner can withdraw, set or revoke a chat key, and cancel a pre-kickoff bet. A chat key may only place bets within its configured per-bet and daily limits. The program locks betting at kickoff, regardless of bot timing.
+Wallet linking uses a one-time message signature, not a transaction. The web service verifies the signature and creates an HTTP-only session. When configured, Upstash Redis stores wallet-linked profiles and preferences. Unlinked setup preferences can remain in browser storage.
 
-Claims distribute the pool proportionally to winning stakes. Fees are charged only on profit, bounded by the program, and calculated with integer arithmetic. A market with no winning-side stake is voided; void or sufficiently overdue unresolved markets refund positions.
+Chat adapters call the profile API with an internal bearer token. They must not receive seed phrases or private keys. Private profile details should only be returned in direct or ephemeral responses, never in public group messages.
 
-## Settlement trust model
+## On-chain prototype and trust model
 
-The planned resolver proposes a result after checking TxLINE and an independent score source. A dispute window allows the admin to void a proposal; anyone can finalize after the window. The public evidence page should show both source results, the TxLINE proof reference, and the settlement transaction.
+The Anchor program defines USDC vaults, match pools, capped chat keys, claims, refunds, and resolution. It has not been deployed or initialized on devnet and is unaudited. Do not use real funds or mainnet.
 
-This is a **trusted resolver with public evidence**, not a trustless oracle: the current design does not verify TxLINE's Merkle proof inside the Huginn program. The demo must state this clearly.
+The prototype uses a trusted resolver with public evidence. Public evidence does not make settlement trustless, and the current program does not verify external market proofs on-chain.
 
 ## Operational safety
 
-Use devnet and test USDC only. The program is unaudited. Keep the resolver and relayer on separate keys, keep relayer SOL balances small, use strict caps, and retain an emergency pause. Pausing blocks deposits and bets but must not block withdrawals or refunds. Mainnet, public real-money wagering, and production chat integration require independent contract review and separate legal/platform-policy review.
+Keep deployment secrets in Render or another secret manager. Keep local `.env` files out of version control. Review every wallet transaction before signing. Production market participation requires connector validation, contract review, platform-policy review, and jurisdiction and eligibility controls.
 
-The Telegram adapter requires `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` from deployment-managed secret storage. Register its HTTPS webhook only after deploying the service. No platform credentials or deployments are included in this repository change.
-
-`Anchor.toml` retains localnet as the default to avoid accidental remote actions; it includes a devnet program mapping, but no program is deployed there yet.
-
-See [INTEGRATION_SETUP.md](./INTEGRATION_SETUP.md) for operator-side credential setup and the current readiness of each provider integration.
+See [INTEGRATION_SETUP.md](./INTEGRATION_SETUP.md) for provider credentials, service configuration, and readiness notes.

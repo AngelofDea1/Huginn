@@ -47,7 +47,7 @@ afterEach(async () => {
   servers.clear();
 });
 
-test("valid webhook command replies through the Bot API", async () => {
+test("valid webhook command replies through the Bot API", async (t) => {
   const calls = [];
   const baseUrl = await startServer({
     fetchImpl: async (url, options) => {
@@ -56,7 +56,7 @@ test("valid webhook command replies through the Bot API", async () => {
     },
   });
 
-  test("wallet linking is private and uses a one-time web link", async () => {
+  await t.test("wallet linking is private and uses a one-time web link", async () => {
     const calls = [];
     const baseUrl = await startServer({
       profileApiUrl: "https://huginn.example",
@@ -93,7 +93,7 @@ test("valid webhook command replies through the Bot API", async () => {
     assert.match(JSON.parse(calls[2].options.body).text, /short-lived/);
   });
 
-  test("profile is never disclosed in a Telegram group", async () => {
+  await t.test("profile is never disclosed in a Telegram group", async () => {
     let profileRequested = false;
     const baseUrl = await startServer({
       profileApiUrl: "https://huginn.example",

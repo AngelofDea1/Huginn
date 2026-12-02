@@ -20,7 +20,6 @@ import {
   SolanaError,
   transformEncoder,
   type AccountMeta,
-  type AccountSignerMeta,
   type Address,
   type FixedSizeCodec,
   type FixedSizeDecoder,
@@ -29,7 +28,6 @@ import {
   type InstructionWithAccounts,
   type InstructionWithData,
   type ReadonlyAccount,
-  type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
 } from "@solana/kit";
@@ -38,7 +36,6 @@ import {
   getAddressFromResolvedInstructionAccount,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
-  type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
@@ -72,8 +69,7 @@ export type ClaimInstruction<
   InstructionWithAccounts<
     [
       TAccountOwner extends string
-        ? ReadonlySignerAccount<TAccountOwner> &
-            AccountSignerMeta<TAccountOwner>
+        ? ReadonlyAccount<TAccountOwner>
         : TAccountOwner,
       TAccountConfig extends string
         ? WritableAccount<TAccountConfig>
@@ -134,7 +130,7 @@ export function getClaimInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type ClaimAsyncInput<
-  TAccountOwner extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOwner extends InstructionAccountInput = InstructionAccountInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
   TAccountUserVault extends InstructionAccountInput = InstructionAccountInput,
@@ -162,7 +158,7 @@ export type ClaimAsyncInput<
 };
 
 export async function getClaimInstructionAsync<
-  TAccountOwner extends InstructionSignerInput,
+  TAccountOwner extends InstructionAccountInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TAccountUserVault extends InstructionAccountInput,
@@ -246,7 +242,7 @@ export async function getClaimInstructionAsync<
 
   // Original accounts.
   const originalAccounts = {
-    owner: { value: input.owner ?? null, isSigner: true, isWritable: false },
+    owner: { value: input.owner ?? null, isSigner: false, isWritable: false },
     config: { value: input.config ?? null, isSigner: false, isWritable: true },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
     userVault: {
@@ -443,7 +439,7 @@ export async function getClaimInstructionAsync<
 }
 
 export type ClaimInput<
-  TAccountOwner extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOwner extends InstructionAccountInput = InstructionAccountInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
   TAccountUserVault extends InstructionAccountInput = InstructionAccountInput,
@@ -471,7 +467,7 @@ export type ClaimInput<
 };
 
 export function getClaimInstruction<
-  TAccountOwner extends InstructionSignerInput,
+  TAccountOwner extends InstructionAccountInput,
   TAccountConfig extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TAccountUserVault extends InstructionAccountInput,
@@ -553,7 +549,7 @@ export function getClaimInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    owner: { value: input.owner ?? null, isSigner: true, isWritable: false },
+    owner: { value: input.owner ?? null, isSigner: false, isWritable: false },
     config: { value: input.config ?? null, isSigner: false, isWritable: true },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
     userVault: {

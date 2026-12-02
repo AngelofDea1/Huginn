@@ -3,7 +3,7 @@ import {
   generateHalfTimeReport, generateFullTimeReport,
   generateKickoffAlert, generateStoppageTimeAlert, 
   generateYellowCardAlert, generatePenaltyAlert,
-  generateVarAlert, generateOddsShiftAlert
+  generateVarAlert
 } from './ai.js';
 import { generateVoiceNote } from './tts.js';
 import { processMatchPredictions } from '../handlers/predict.js';
@@ -17,53 +17,162 @@ import {
 } from '../utils/subscriptionStore.js';
 import { log } from '../utils/logger.js';
 import { sendPushNotification } from './pushNotify.js';
-import { sseClient } from './sse.js';
-import { getAllFixtures } from './txline.js';
+import { matchEventBus } from './matchEvents.js';
+import { buildEvents, getAllFixtures, getMatchDetail } from './apiFootball.js';
 
 let fixtureCache = new Map();
+let pollInProgress = false;
+let pollTimer = null;
+
+const pollIntervalMs = Number(process.env.API_FOOTBALL_POLL_INTERVAL_MS || 30 * 60 * 1000);
+if (!Number.isFinite(pollIntervalMs) || pollIntervalMs < 60_000) {
+  throw new Error('API_FOOTBALL_POLL_INTERVAL_MS must be at least 60000');
+}
 
 /**
- * Initializes the real-time event pipeline
+ * Initializes the API-Football polling pipeline.
  */
 export async function initMatchPoller() {
-  log.info('poller', 'Initializing real-time SSE match listener...');
-  
-  // Pre-fetch all fixtures to resolve team names quickly
-  try {
-    const all = await getAllFixtures();
-    all.forEach(f => fixtureCache.set(String(f.id), f));
-  } catch(e) {
-    log.error('poller', `Failed to pre-fetch fixtures: ${e.message}`);
-  }
+  log.info('poller', `Initializing API-Football polling every ${Math.round(pollIntervalMs / 60000)} minutes.`);
 
-  sseClient.on('score_update', async (evt) => {
+  matchEventBus.on('score_update', async (evt) => {
     try {
-      await processSSEEvent(evt);
+      await processMatchEvent(evt);
     } catch (err) {
       log.error('poller', `Error processing score event: ${err.message}`);
     }
   });
 
-  sseClient.on('odds_update', async (evt) => {
-    try {
-      await processOddsEvent(evt);
-    } catch (err) {
-      log.error('poller', `Error processing odds event: ${err.message}`);
-    }
-  });
-
-  // Keep cache somewhat fresh every hour
-  setInterval(async () => {
-    try {
-      const all = await getAllFixtures();
-      all.forEach(f => fixtureCache.set(String(f.id), f));
-    } catch(e) {}
-  }, 60 * 60 * 1000);
-
-  // We do NOT call sseClient.connect() here, it will be called by the bot bootstrap.
+  try {
+    await pollProviderFixtures();
+  } catch (err) {
+    log.error('poller', `Initial API-Football poll failed: ${err.message}`);
+  }
+  if (!pollTimer) {
+    pollTimer = setInterval(() => {
+      pollProviderFixtures().catch((err) => {
+        log.error('poller', `API-Football polling failed: ${err.message}`);
+      });
+    }, pollIntervalMs);
+  }
 }
 
-async function processSSEEvent(evt) {
+async function pollProviderFixtures() {
+  if (pollInProgress) return;
+  pollInProgress = true;
+  try {
+    const fixtures = await getAllFixtures();
+    fixtureCache = new Map(fixtures.map((fixture) => [String(fixture.id), fixture]));
+
+    for (const fixture of fixtures) {
+      const matchId = String(fixture.id);
+      if (!getGroupsFollowingMatch(matchId).length) continue;
+
+      let state = getMatchState(matchId);
+      if (!state) {
+        initMatchState(matchId, {
+          homeScore: fixture.home_score,
+          awayScore: fixture.away_score,
+          status: fixture.status,
+          seeded: true,
+        });
+        continue;
+      }
+
+      const previousHome = state.homeScore;
+      const previousAway = state.awayScore;
+      const previousStatus = state.status;
+      const live = fixture.status === 'LIVE' || fixture.status === 'HT';
+
+      let hasNewGoalEvent = false;
+      if (live) {
+        const detail = await getMatchDetail(matchId);
+        const events = buildEvents(detail.events, fixture);
+        for (const event of events) {
+          if (event.Seq > (state.lastSeq ?? 0)) {
+            if (event.Action === 'goal' || event.Action === 'penalty_outcome') {
+              hasNewGoalEvent = true;
+            }
+            await processMatchEvent(event);
+            state = getMatchState(matchId);
+          }
+        }
+      }
+
+      state = getMatchState(matchId);
+      const hasNewGoal = previousHome !== fixture.home_score || previousAway !== fixture.away_score;
+      if (hasNewGoal && !hasNewGoalEvent) {
+        const participant = fixture.home_score > previousHome ? 1 : 2;
+        await processMatchEvent({
+          FixtureId: fixture.id,
+          Action: 'goal',
+          Data: { Participant: participant },
+          Score: {
+            Participant1: { Total: { Goals: fixture.home_score } },
+            Participant2: { Total: { Goals: fixture.away_score } },
+          },
+          Clock: { Seconds: (fixture.minute || 0) * 60 },
+          Phase: fixture.status === 'HT' ? 3 : 2,
+        });
+        state = getMatchState(matchId);
+      }
+
+      if (fixture.status === 'LIVE' && previousStatus === 'NS') {
+        await processMatchEvent({
+          FixtureId: fixture.id,
+          Action: 'kickoff',
+          Score: {
+            Participant1: { Total: { Goals: fixture.home_score } },
+            Participant2: { Total: { Goals: fixture.away_score } },
+          },
+          Clock: { Seconds: (fixture.minute || 0) * 60 },
+          Phase: 2,
+        });
+      } else if (fixture.status === 'HT' && previousStatus !== 'HT') {
+        await processMatchEvent({
+          FixtureId: fixture.id,
+          Action: 'halftime_finalised',
+          Score: {
+            Participant1: { Total: { Goals: fixture.home_score } },
+            Participant2: { Total: { Goals: fixture.away_score } },
+          },
+          Phase: 3,
+        });
+      } else if (fixture.status === 'LIVE' && previousStatus === 'HT') {
+        await processMatchEvent({
+          FixtureId: fixture.id,
+          Action: 'kickoff_team',
+          Score: {
+            Participant1: { Total: { Goals: fixture.home_score } },
+            Participant2: { Total: { Goals: fixture.away_score } },
+          },
+          Phase: 4,
+        });
+      } else if (fixture.status === 'FT' && previousStatus !== 'FT') {
+        await processMatchEvent({
+          FixtureId: fixture.id,
+          Score: {
+            Participant1: { Total: { Goals: fixture.home_score } },
+            Participant2: { Total: { Goals: fixture.away_score } },
+          },
+          Phase: 5,
+        });
+      }
+
+      if (state && ['NS', 'LIVE', 'HT', 'FT'].includes(fixture.status)) {
+        updateMatchState(matchId, {
+          homeScore: fixture.home_score,
+          awayScore: fixture.away_score,
+          status: fixture.status,
+        });
+      }
+    }
+  } finally {
+    pollInProgress = false;
+  }
+}
+
+async function processMatchEvent(evt) {
   const matchId = String(evt.FixtureId);
   const groups = getGroupsFollowingMatch(matchId);
   if (!groups.length) return; // No one cares about this match right now
@@ -101,7 +210,7 @@ async function processSSEEvent(evt) {
   const updates = [];
   let alertMsg = null;
 
-  // Real-time Event AI Dispatch
+  // Match event alert dispatch
   if (evt.Action === 'kickoff' || evt.Action === 'kickoff_team') {
     const half = evt.Phase === 3 || evt.Phase === 4 ? '2H' : '1H';
     alertMsg = await generateKickoffAlert({ half, homeTeam, awayTeam, vibe: 'hype' });
@@ -194,72 +303,4 @@ async function processSSEEvent(evt) {
   }
 }
 
-const oddsCache = new Map();
-
-async function processOddsEvent(evt) {
-  const matchId = String(evt.FixtureId || evt.fixtureId || evt.id);
-  if (!matchId || matchId === 'undefined') return;
-
-  const groups = getGroupsFollowingMatch(matchId);
-  if (!groups.length) return; // No one cares about this match right now
-
-  let fixture = fixtureCache.get(matchId);
-  if (!fixture) {
-    const all = await getAllFixtures();
-    fixture = all.find(f => String(f.id) === matchId);
-    if (fixture) fixtureCache.set(matchId, fixture);
-  }
-
-  const homeTeam = fixture?.home_team?.name || 'Home';
-  const awayTeam = fixture?.away_team?.name || 'Away';
-  
-  // Extract odds (TXLine typically provides 1x2 or Moneyline)
-  let homeOdds, drawOdds, awayOdds;
-  
-  if (evt.Markets && Array.isArray(evt.Markets)) {
-    const mainMarket = evt.Markets.find(m => m.Name === '1x2' || m.Id === 1);
-    if (mainMarket && mainMarket.Selections) {
-       homeOdds = mainMarket.Selections.find(s => s.Name === '1' || s.Name === 'Home')?.Price;
-       drawOdds = mainMarket.Selections.find(s => s.Name === 'X' || s.Name === 'Draw')?.Price;
-       awayOdds = mainMarket.Selections.find(s => s.Name === '2' || s.Name === 'Away')?.Price;
-    }
-  } else if (evt.Odds) {
-    homeOdds = evt.Odds.Home || evt.Odds['1'];
-    drawOdds = evt.Odds.Draw || evt.Odds['X'];
-    awayOdds = evt.Odds.Away || evt.Odds['2'];
-  }
-
-  if (!homeOdds) return; // Unparseable odds format
-
-  const newOdds = { home: parseFloat(homeOdds), draw: parseFloat(drawOdds), away: parseFloat(awayOdds) };
-  const oldOdds = oddsCache.get(matchId);
-  
-  oddsCache.set(matchId, newOdds);
-
-  if (!oldOdds) return; // Need a baseline to compare
-
-  // Detect significant shift
-  const shift = Math.abs(newOdds.home - oldOdds.home);
-  if (shift > 0.4) {
-    const direction = newOdds.home > oldOdds.home ? 'drifting' : 'shortening';
-    const magnitude = ((shift / oldOdds.home) * 100).toFixed(1);
-    
-    // We only trigger for large shifts to avoid spam
-    const alertMsg = await generateOddsShiftAlert({
-      homeTeam,
-      awayTeam,
-      field: 'home_win',
-      from: oldOdds.home,
-      to: newOdds.home,
-      magnitude,
-      direction,
-      minute: fixture?.minute || '?',
-      vibe: 'tactical'
-    });
-
-    if (alertMsg) {
-      await notifyMatchGroups(groups, alertMsg);
-    }
-  }
-}
 

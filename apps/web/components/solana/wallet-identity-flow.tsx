@@ -53,6 +53,7 @@ export function WalletIdentityFlow({ token }: { token?: string }) {
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- A new link token should show its loading state before the request resolves.
     setLoadingChallenge(true);
     fetch(`/api/huginn/link-challenges/${encodeURIComponent(token)}`, {
       cache: "no-store",

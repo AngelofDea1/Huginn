@@ -29,7 +29,7 @@ The chat bots are only the entry points. Your diagram also needs a shared backen
 | WhatsApp | Existing match-alert bot, separate from betting | Alert-service values only. WhatsApp wallet linking and betting are not implemented. |
 | Huginn web | Wallet links, persistent profiles, devnet market reads, and wallet-confirmed transactions | Web origin, session secret, internal token, Upstash Redis, and fixture API URL. |
 | Huginn Core | No separate relayer, settlement worker, or production indexer | Not implemented. Direct wallet signing is used by the web prototype. |
-| TxLINE | Used by the existing WhatsApp alerts, not by the market program | `TXLINE_API_KEY` is only for that existing service today. |
+| API-Football | New fixture and score provider for WhatsApp alerts and fixture preview | `API_FOOTBALL_API_KEY` belongs only on the existing WhatsApp Render service. Its free quota is limited and cannot support reliable real-time alerts at scale. |
 | football-data.org | Independent final-score source in the target design; not integrated | No key name or value is configured yet. We must implement and verify the provider before asking you to create a key. |
 | Huginn Solana program | Anchor prototype; localnet is the default and devnet deployment is not confirmed | Optional devnet RPC URLs. Do not configure a mainnet endpoint. |
 | Wallet linking | One-time signed message links a Telegram or Discord identity to a wallet | No wallet key is needed by Huginn. Users sign in their wallet. |
@@ -141,7 +141,7 @@ These values belong under **Render > Huginn > Environment**. They support the ex
 
 | Variable | Needed? | What it is | How to get it |
 |---|---|---|---|
-| `TXLINE_API_KEY` | For live fixtures and scores | TxLINE API access | Request or activate an API token with [TxLINE](https://txline.txodds.com). The adapter gets its guest JWT automatically. You do not need `TXLINE_JWT`. |
+| `API_FOOTBALL_API_KEY` | Required for fixtures and scores | API-Football API access | Create an account with [API-Football](https://www.api-football.com/) and create an API key in its dashboard. Keep it private. The free plan has strict request quotas. |
 | `UPSTASH_REDIS_REST_URL` | Required for saved bot state | Redis database address | Create a database at the [Upstash console](https://console.upstash.com), then copy its REST URL. |
 | `UPSTASH_REDIS_REST_TOKEN` | Required for saved bot state | Redis database password | Copy the REST token for that Upstash database. Treat it as secret. |
 | `GROQ_API_KEY` | Optional | AI football answers and commentary | Create a key at [Groq](https://console.groq.com/keys). |
@@ -150,7 +150,8 @@ These values belong under **Render > Huginn > Environment**. They support the ex
 | `VAPID_PRIVATE_KEY` | For web push | Private half of the same pair | Store only in Render secrets. A key was previously embedded in source, so use a new pair. Existing push subscribers may need to subscribe again. |
 | `VAPID_EMAIL` | No | Contact address associated with web push | Current Render config sets this for you. |
 | `PUSH_SEND_SECRET` | For protected push-test endpoint | Admin-only password | Generate a unique value with `openssl rand -hex 32`. |
-| `RESET_SECRET` | For protected reset endpoint | Admin-only password | Generate a different value with `openssl rand -hex 32`. |
+| `LOGS_SECRET` | For protected log-read endpoint | Admin-only password | Generate a unique value with `openssl rand -hex 32`. |
+| `RESET_SECRET` | For protected QR access, relink, and follow-state reset endpoints | Admin-only password | Generate a different value with `openssl rand -hex 32`. Use it as the password when the browser prompts for credentials at `/qr`. |
 | `WA_AUTH_DATA` | Not ready to set | Baileys linked-device session, not an API key | Do not reconnect yet. The repo has no safe QR-to-secret setup flow. First unlink the old device in WhatsApp under **Settings > Linked devices**. |
 
 Generate the VAPID pair locally. The output contains a private value, so do not paste it into chat:
@@ -159,11 +160,11 @@ Generate the VAPID pair locally. The output contains a private value, so do not 
 npm exec --workspace=@huginn/whatsapp-adapter -- web-push generate-vapid-keys
 ```
 
-`TXLINE_BASE_URL`, `WA_NUMBER`, `PORT`, and `NODE_ENV` are already set on the existing service. `TXLINE_JWT` is fetched automatically and is not needed. Enter only the values you actually have in **Huginn > Environment**. Optional AI and voice keys can be left blank.
+`WA_NUMBER`, `PORT`, and `NODE_ENV` are already set on the existing service. Configure `API_FOOTBALL_POLL_INTERVAL_MS` only if you understand the request quota of your API-Football plan. The default is 30 minutes to conserve the free quota; this is not real-time. Each followed live match may consume extra API requests for event details. Upgrade the provider plan before promising frequent live alerts or adding many followed matches. Optional AI and voice keys can be left blank.
 
-### Connect the website and chat pilots to the existing service
+### Connect the web and chat pilots to the existing service
 
-The website's live-chat and push pages use same-origin `/api` requests. The Telegram and Discord adapters also use `/api/live`. Set `HUGINN_API_URL` on **huginn-web**, **huginn-telegram**, and **huginn-discord** to the public HTTPS URL of the existing Docker service named `Huginn`, without a path. Do not create another WhatsApp service. This connects the new services to existing fixture/chat data; it does not deploy the Solana program or create markets.
+Set `HUGINN_API_URL` on **huginn-web**, **huginn-telegram**, and **huginn-discord** to the public HTTPS URL of the existing Docker service named `Huginn`, without a path. This provides fixture data to the web market preview and chat commands. The new web Playground is local only and does not send chat messages or push notifications. The old WhatsApp Docker service and its retained static site remain separate. Do not create another WhatsApp service. This does not deploy the Solana program or create external market connectors.
 
 ## 5. Do not create these keys yet
 
@@ -174,7 +175,7 @@ They are for integrations that have not been implemented. Creating them now will
 | Turnkey chat signer | `TURNKEY_ORGANIZATION_ID`, `TURNKEY_API_PUBLIC_KEY`, `TURNKEY_API_PRIVATE_KEY` | Create a development organization and API key in the [Turnkey dashboard](https://app.turnkey.com) after the signing integration is built. Keep the private key in Render only. |
 | WhatsApp Cloud API | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | These names appear in the example file, but the current Baileys adapter does not use them. Do not create them for betting yet. |
 
-Users must never give Huginn a seed phrase or wallet private key. No external prediction-market API key is needed for the current first-party market prototype.
+Users must never give Huginn a seed phrase or wallet private key. No external market API key is needed yet because external prediction-market connectors are not implemented.
 
 ## Safety and rollout
 

@@ -64,6 +64,7 @@ export type CreateMarketInstruction<
   TProgram extends string = typeof HUGINN_PROGRAM_ADDRESS,
   TAccountResolver extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
+  TAccountOperator extends string | AccountMeta<string> = string,
   TAccountMarket extends string | AccountMeta<string> = string,
   TAccountMarketTokenAccount extends string | AccountMeta<string> = string,
   TAccountUsdcMint extends string | AccountMeta<string> = string,
@@ -85,6 +86,9 @@ export type CreateMarketInstruction<
       TAccountConfig extends string
         ? ReadonlyAccount<TAccountConfig>
         : TAccountConfig,
+      TAccountOperator extends string
+        ? ReadonlyAccount<TAccountOperator>
+        : TAccountOperator,
       TAccountMarket extends string
         ? WritableAccount<TAccountMarket>
         : TAccountMarket,
@@ -109,11 +113,13 @@ export type CreateMarketInstruction<
 
 export type CreateMarketInstructionData = {
   discriminator: ReadonlyUint8Array;
+  marketId: bigint;
   fixtureId: bigint;
   kickoffAt: bigint;
 };
 
 export type CreateMarketInstructionDataArgs = {
+  marketId: number | bigint;
   fixtureId: number | bigint;
   kickoffAt: number | bigint;
 };
@@ -122,6 +128,7 @@ export function getCreateMarketInstructionDataEncoder(): FixedSizeEncoder<Create
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
+      ["marketId", getU64Encoder()],
       ["fixtureId", getU64Encoder()],
       ["kickoffAt", getI64Encoder()],
     ]),
@@ -132,6 +139,7 @@ export function getCreateMarketInstructionDataEncoder(): FixedSizeEncoder<Create
 export function getCreateMarketInstructionDataDecoder(): FixedSizeDecoder<CreateMarketInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
+    ["marketId", getU64Decoder()],
     ["fixtureId", getU64Decoder()],
     ["kickoffAt", getI64Decoder()],
   ]);
@@ -150,6 +158,7 @@ export function getCreateMarketInstructionDataCodec(): FixedSizeCodec<
 export type CreateMarketAsyncInput<
   TAccountResolver extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarketTokenAccount extends InstructionAccountInput =
     InstructionAccountInput,
@@ -163,12 +172,14 @@ export type CreateMarketAsyncInput<
 > = {
   resolver: TAccountResolver;
   config?: TAccountConfig;
+  operator: TAccountOperator;
   market?: TAccountMarket;
   marketTokenAccount?: TAccountMarketTokenAccount;
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  marketId: CreateMarketInstructionDataArgs["marketId"];
   fixtureId: CreateMarketInstructionDataArgs["fixtureId"];
   kickoffAt: CreateMarketInstructionDataArgs["kickoffAt"];
 };
@@ -176,6 +187,7 @@ export type CreateMarketAsyncInput<
 export async function getCreateMarketInstructionAsync<
   TAccountResolver extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TAccountMarketTokenAccount extends InstructionAccountInput,
   TAccountUsdcMint extends InstructionAccountInput,
@@ -187,6 +199,7 @@ export async function getCreateMarketInstructionAsync<
   input: CreateMarketAsyncInput<
     TAccountResolver,
     TAccountConfig,
+    TAccountOperator,
     TAccountMarket,
     TAccountMarketTokenAccount,
     TAccountUsdcMint,
@@ -207,6 +220,10 @@ export async function getCreateMarketInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountConfig,
       InstructionAccountInputAddress<TAccountConfig>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMarket,
@@ -252,6 +269,11 @@ export async function getCreateMarketInstructionAsync<
       isWritable: true,
     },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
+    operator: {
+      value: input.operator ?? null,
+      isSigner: false,
+      isWritable: false,
+    },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
     marketTokenAccount: {
       value: input.marketTokenAccount ?? null,
@@ -294,10 +316,11 @@ export async function getCreateMarketInstructionAsync<
   if (!accounts.market.value) {
     accounts.market.value = await findMarketPda(
       {
-        fixtureId: getNonNullResolvedInstructionInput(
-          "fixtureId",
-          args.fixtureId,
+        operator: getAddressFromResolvedInstructionAccount(
+          "operator",
+          accounts.operator.value,
         ),
+        marketId: getNonNullResolvedInstructionInput("marketId", args.marketId),
       },
       { programAddress },
     );
@@ -346,6 +369,7 @@ export async function getCreateMarketInstructionAsync<
     accounts: [
       getAccountMeta("resolver", accounts.resolver),
       getAccountMeta("config", accounts.config),
+      getAccountMeta("operator", accounts.operator),
       getAccountMeta("market", accounts.market),
       getAccountMeta("marketTokenAccount", accounts.marketTokenAccount),
       getAccountMeta("usdcMint", accounts.usdcMint),
@@ -366,6 +390,10 @@ export async function getCreateMarketInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountConfig,
       InstructionAccountInputAddress<TAccountConfig>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMarket,
@@ -397,6 +425,7 @@ export async function getCreateMarketInstructionAsync<
 export type CreateMarketInput<
   TAccountResolver extends InstructionSignerInput = InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput = InstructionAccountInput,
   TAccountMarketTokenAccount extends InstructionAccountInput =
     InstructionAccountInput,
@@ -410,12 +439,14 @@ export type CreateMarketInput<
 > = {
   resolver: TAccountResolver;
   config: TAccountConfig;
+  operator: TAccountOperator;
   market: TAccountMarket;
   marketTokenAccount: TAccountMarketTokenAccount;
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  marketId: CreateMarketInstructionDataArgs["marketId"];
   fixtureId: CreateMarketInstructionDataArgs["fixtureId"];
   kickoffAt: CreateMarketInstructionDataArgs["kickoffAt"];
 };
@@ -423,6 +454,7 @@ export type CreateMarketInput<
 export function getCreateMarketInstruction<
   TAccountResolver extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
+  TAccountOperator extends InstructionAccountInput,
   TAccountMarket extends InstructionAccountInput,
   TAccountMarketTokenAccount extends InstructionAccountInput,
   TAccountUsdcMint extends InstructionAccountInput,
@@ -434,6 +466,7 @@ export function getCreateMarketInstruction<
   input: CreateMarketInput<
     TAccountResolver,
     TAccountConfig,
+    TAccountOperator,
     TAccountMarket,
     TAccountMarketTokenAccount,
     TAccountUsdcMint,
@@ -453,6 +486,10 @@ export function getCreateMarketInstruction<
   ResolvedInstructionAccountMeta<
     TAccountConfig,
     InstructionAccountInputAddress<TAccountConfig>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountOperator,
+    InstructionAccountInputAddress<TAccountOperator>
   >,
   ResolvedInstructionAccountMeta<
     TAccountMarket,
@@ -497,6 +534,11 @@ export function getCreateMarketInstruction<
       isWritable: true,
     },
     config: { value: input.config ?? null, isSigner: false, isWritable: false },
+    operator: {
+      value: input.operator ?? null,
+      isSigner: false,
+      isWritable: false,
+    },
     market: { value: input.market ?? null, isSigner: false, isWritable: true },
     marketTokenAccount: {
       value: input.marketTokenAccount ?? null,
@@ -550,6 +592,7 @@ export function getCreateMarketInstruction<
     accounts: [
       getAccountMeta("resolver", accounts.resolver),
       getAccountMeta("config", accounts.config),
+      getAccountMeta("operator", accounts.operator),
       getAccountMeta("market", accounts.market),
       getAccountMeta("marketTokenAccount", accounts.marketTokenAccount),
       getAccountMeta("usdcMint", accounts.usdcMint),
@@ -570,6 +613,10 @@ export function getCreateMarketInstruction<
     ResolvedInstructionAccountMeta<
       TAccountConfig,
       InstructionAccountInputAddress<TAccountConfig>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOperator,
+      InstructionAccountInputAddress<TAccountOperator>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMarket,
@@ -606,12 +653,13 @@ export type ParsedCreateMarketInstruction<
   accounts: {
     resolver: TAccountMetas[0];
     config: TAccountMetas[1];
-    market: TAccountMetas[2];
-    marketTokenAccount: TAccountMetas[3];
-    usdcMint: TAccountMetas[4];
-    tokenProgram: TAccountMetas[5];
-    associatedTokenProgram: TAccountMetas[6];
-    systemProgram: TAccountMetas[7];
+    operator: TAccountMetas[2];
+    market: TAccountMetas[3];
+    marketTokenAccount: TAccountMetas[4];
+    usdcMint: TAccountMetas[5];
+    tokenProgram: TAccountMetas[6];
+    associatedTokenProgram: TAccountMetas[7];
+    systemProgram: TAccountMetas[8];
   };
   data: CreateMarketInstructionData;
 };
@@ -624,12 +672,12 @@ export function parseCreateMarketInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCreateMarketInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 8) {
+  if (instruction.accounts.length < 9) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 8,
+        expectedAccountMetas: 9,
       },
     );
   }
@@ -644,6 +692,7 @@ export function parseCreateMarketInstruction<
     accounts: {
       resolver: getNextAccount(),
       config: getNextAccount(),
+      operator: getNextAccount(),
       market: getNextAccount(),
       marketTokenAccount: getNextAccount(),
       usdcMint: getNextAccount(),

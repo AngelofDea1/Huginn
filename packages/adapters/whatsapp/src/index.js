@@ -12,7 +12,7 @@ import { handleChatMessage, getLiveMatchesAPI, handleGetMessages } from './handl
 import { getVapidPublicKey, subscribeUser, unsubscribeUser, sendPushNotification } from './services/pushNotify.js';
 import { getAllActiveSubscriptions, resetPersistedFollowState } from './utils/subscriptionStore.js';
 import { loadGroupsFromRedis, pruneInactiveWebChats, pruneOldMatchStates, resetRuntimeState } from './utils/store.js';
-import { requireBearerSecret } from './utils/admin-auth.js';
+import { requireBasicSecret, requireBearerSecret } from './utils/admin-auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = dirname(__filename);
@@ -73,117 +73,78 @@ setInterval(() => {
 
 // ─── WhatsApp QR Scan Page ─────────────────────────────────────────────────────
 // Exposes the active QR code as a clean visual image. Visit /qr on your browser.
-app.get('/qr', (_, res) => {
-  if (!activeQr) {
-    return res.send(`
-      <html>
-        <head>
-          <title>Huginn WhatsApp Status</title>
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <style>
-            body { background: #080810; color: #f0f0f8; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-            .card { background: #131320; border: 1px solid rgba(255,255,255,0.07); padding: 32px; border-radius: 16px; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-            h1 { color: #00e676; margin-top: 0; font-size: 1.5rem; }
-            p { color: #7070a0; font-size: 0.95rem; line-height: 1.5; }
-            .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#00e676; margin-right:8px; animation: pulse 1.5s ease-in-out infinite; }
-            @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            <h1><span class="dot"></span>Ready &amp; Connected</h1>
-            <p>Huginn is connected to WhatsApp and active.</p>
-            <p style="margin-top:12px;">Checking for status changes automatically...</p>
-          </div>
-          <script>
-            // Auto-poll every 5s — if a QR appears, reload the page to show it
-            setInterval(async () => {
-              try {
-                const r = await fetch('/api/qr-status');
-                const d = await r.json();
-                if (d.needsScan) window.location.reload();
-              } catch(e) {}
-            }, 5000);
-          </script>
-        </body>
-      </html>
-    `);
-  }
+app.get('/qr', (req, res) => {
+  if (!requireBearerSecret(req, res, 'ADMIN_SECRET')) return;
 
-  // Add /api/qr-data endpoint inline usage — the page polls this
   res.send(`
     <html>
       <head>
-        <title>Scan Huginn QR Code</title>
+        <title>Huginn WhatsApp Admin QR</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           body { background: #080810; color: #f0f0f8; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; text-align: center; padding: 20px; box-sizing: border-box; }
-          .card { background: #131320; border: 1px solid rgba(255,255,255,0.07); padding: 32px; border-radius: 16px; max-width: 400px; width:100%; display: flex; flex-direction: column; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-          h1 { margin-top: 0; font-size: 1.5rem; }
-          .qr-container { background: white; padding: 20px; border-radius: 12px; margin: 20px 0; display: inline-block; }
-          p { color: #7070a0; font-size: 0.88rem; line-height: 1.5; margin-bottom: 0; }
-          .accent { color: #00e676; font-weight: bold; }
-          .status { color: #00e676; font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
-          #qrcode canvas, #qrcode img { display: block !important; }
+          .card { background: #131320; border: 1px solid rgba(255,255,255,0.07); padding: 32px; border-radius: 16px; max-width: 420px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+          h1 { margin: 0; font-size: 1.4rem; }
+          p { color: #9090b0; font-size: 0.9rem; line-height: 1.5; margin: 0; }
+          input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: #080810; color: #f0f0f8; box-sizing: border-box; }
+          button { padding: 10px 16px; border-radius: 8px; border: 0; background: #00e676; color: #080810; font-weight: 600; cursor: pointer; }
+          .qr-container { background: white; padding: 16px; border-radius: 12px; display: none; }
+          .status { color: #00e676; font-size: 0.85rem; min-height: 20px; }
         </style>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
       </head>
       <body>
         <div class="card">
-          <h1>Link WhatsApp Account</h1>
-          <p>Open WhatsApp → tap <span class="accent">Linked Devices</span> → <span class="accent">Link a Device</span> → scan below.</p>
-          <div class="qr-container">
-            <div id="qrcode"></div>
-          </div>
-          <p class="status" id="status">Waiting for scan...</p>
-          <p style="margin-top:12px;font-size:0.8rem;">Keep this page open. The QR updates automatically — <strong style="color:#fff">do not close this tab during scan.</strong></p>
+          <h1>Huginn WhatsApp Admin</h1>
+          <p>Enter ADMIN_SECRET to view connection status or scan a new QR code.</p>
+          <input id="secret" type="password" placeholder="ADMIN_SECRET" autocomplete="off" />
+          <button id="connectBtn" type="button">Load QR Status</button>
+          <div id="qrcode" class="qr-container"></div>
+          <div id="status" class="status"></div>
         </div>
         <script>
-          let qrObj = null;
-          let lastQrText = ${JSON.stringify(activeQr)};
-          let scanning = false;
+          let adminSecret = '';
+          let lastQrText = '';
+          let timer = null;
+          const statusEl = document.getElementById('status');
+          const qrBox = document.getElementById('qrcode');
 
           function renderQR(text) {
-            const el = document.getElementById('qrcode');
-            el.innerHTML = '';
-            qrObj = new QRCode(el, {
-              text: text,
-              width: 280,
-              height: 280,
-              colorDark: '#000000',
-              colorLight: '#ffffff',
-              correctLevel: QRCode.CorrectLevel.H
-            });
+            qrBox.innerHTML = '';
+            qrBox.style.display = 'inline-block';
+            new QRCode(qrBox, { text, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.L });
           }
 
-          renderQR(lastQrText);
+          async function poll() {
+            if (!adminSecret) return;
+            const headers = { Authorization: 'Bearer ' + adminSecret };
+            const r = await fetch('/api/qr-status', { headers });
+            if (!r.ok) {
+              statusEl.textContent = 'Unauthorized or unavailable (' + r.status + ')';
+              return;
+            }
+            const d = await r.json();
+            if (!d.needsScan) {
+              qrBox.style.display = 'none';
+              statusEl.textContent = 'Connected. Huginn is online.';
+              return;
+            }
+            const qrRes = await fetch('/api/qr-data', { headers });
+            const qrData = await qrRes.json();
+            if (qrData.qr && qrData.qr !== lastQrText) {
+              lastQrText = qrData.qr;
+              renderQR(lastQrText);
+              statusEl.textContent = 'QR ready. Scan with WhatsApp Linked Devices.';
+            }
+          }
 
-          // Poll every 5s — update QR in-place (no page reload = no interrupted auth)
-          setInterval(async () => {
-            try {
-              const r = await fetch('/api/qr-status');
-              const d = await r.json();
-
-              if (!d.needsScan) {
-                // QR gone = bot connected!
-                document.getElementById('status').textContent = '✅ Connected! Huginn is online.';
-                document.getElementById('status').style.color = '#00e676';
-                setTimeout(() => window.location.reload(), 2000);
-                return;
-              }
-
-              // Fetch fresh QR text and update canvas in-place
-              const qrRes = await fetch('/api/qr-data');
-              const qrData = await qrRes.json();
-              if (qrData.qr && qrData.qr !== lastQrText) {
-                lastQrText = qrData.qr;
-                if (!scanning) {
-                  renderQR(lastQrText);
-                  document.getElementById('status').textContent = 'QR updated — scan now!';
-                }
-              }
-            } catch(e) {}
-          }, 5000);
+          document.getElementById('connectBtn').addEventListener('click', () => {
+            adminSecret = document.getElementById('secret').value.trim();
+            if (!adminSecret) return;
+            poll();
+            if (timer) clearInterval(timer);
+            timer = setInterval(poll, 5000);
+          });
         </script>
       </body>
     </html>
@@ -191,12 +152,16 @@ app.get('/qr', (_, res) => {
 });
 
 // ─── QR status for polling ────────────────────────────────────────────────────
-app.get('/api/qr-status', (_, res) => {
+app.get('/api/qr-status', (req, res) => {
+  if (!requireBearerSecret(req, res, 'ADMIN_SECRET')) return;
+
   res.json({ needsScan: !!activeQr });
 });
 
 // Returns raw QR string for in-place canvas updates
-app.get('/api/qr-data', (_, res) => {
+app.get('/api/qr-data', (req, res) => {
+  if (!requireBearerSecret(req, res, 'ADMIN_SECRET')) return;
+
   res.json({ qr: activeQr || null });
 });
 
@@ -255,7 +220,7 @@ app.post('/api/push/test', async (req, res) => {
 
   try {
     const subs = await getAllActiveSubscriptions();
-    await sendPushNotification('Goal!', 'MatchPulse Test: GOLAZOOOO! ⚽🔥', '/', subs);
+    await sendPushNotification('Goal!', 'MatchPulse Test: Goal alert!', '/', subs);
     res.json({ status: 'sent', count: subs.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -269,8 +234,10 @@ app.get('/health', (_, res) => res.json({ status: 'ok', time: new Date().toISOSt
 // Hit POST /api/relink to clear stale credentials and trigger a new QR scan.
 // Useful when the bot is "connected" but silently not receiving messages.
 app.post('/api/relink', async (req, res) => {
+  if (!requireBearerSecret(req, res, 'ADMIN_SECRET')) return;
+
   try {
-    log.warn('🔄 /api/relink called — wiping session and forcing fresh QR...');
+    log.warn('/api/relink called - wiping session and forcing fresh QR...');
     await forceRelink();
     res.json({ status: 'ok', message: 'Session wiped. Scan the new QR at /qr within 60 seconds.' });
   } catch (err) {
@@ -279,7 +246,9 @@ app.post('/api/relink', async (req, res) => {
 });
 
 // ─── Debug logs endpoint ──────────────────────────────────────────────────────
-app.get('/api/logs', (_, res) => {
+app.get('/api/logs', (req, res) => {
+  if (!requireBearerSecret(req, res, 'ADMIN_SECRET')) return;
+
   res.type('text/plain').send(logBuffer.join('\n'));
 });
 
@@ -297,10 +266,6 @@ app.post('/api/reset-follow-state', async (req, res) => {
   }
 });
 
-// ─── Real-time SSE ────────────────────────────────────────────────────────
-// The matchPoller now listens to the SSE stream instead of polling on an interval.
-
-
 // ─── Cron: Check for pre-match bulletins every minute ─────────────────────────
 // Sends a pre-match briefing 30 mins before each followed match
 cron.schedule('* * * * *', async () => {
@@ -313,22 +278,13 @@ cron.schedule('* * * * *', async () => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
-  log.info(`⚽ WC Companion Bot running on port ${PORT}`);
-  log.info(`🌐 Web interface: http://localhost:${PORT}`);
-  log.info(`🔄 Real-time SSE connection enabled.`);
+  log.info(`WC Companion Bot running on port ${PORT}`);
+  log.info(`Web interface: http://localhost:${PORT}`);
   
   // Hydrate followed matches / group styles from Upstash Redis
   await loadGroupsFromRedis();
   
-  // Start the SSE Poller logic
-
   await initMatchPoller();
-  
-  // Connect to live real-time production TXLine SSE stream
-  const { sseClient } = await import('./services/sse.js');
-  sseClient.connect();
-
-
 
   initializeWhatsApp();
 });

@@ -5,10 +5,13 @@
  * without exposing any phone number.
  */
 
-import { getLiveMatches, getUpcomingMatches, searchMatch, getFixtureSchedule } from '../services/txline.js';
+import {
+  getLiveMatches, getUpcomingMatches, searchMatch, getFixtureSchedule,
+  getMatchDetail, buildEvents
+} from '../services/apiFootball.js';
 import {
   registerGroup, getGroup, setGroupStyle,
-  followMatch, unfollowMatch, initMatchState,
+  followMatch, unfollowMatch, initMatchState, seedMatchEvents,
   addWebChatMessage, getWebChatMessages
 } from '../utils/store.js';
 import { log } from '../utils/logger.js';
@@ -120,7 +123,7 @@ async function routeWebCommand(sessionId, text) {
   // Fallback: Fallback to AI Football Oracle with live matches context
   try {
     const { answerFootballQuestion } = await import('../services/ai.js');
-    const { getLiveMatches, getUpcomingMatches } = await import('../services/txline.js');
+    const { getLiveMatches, getUpcomingMatches } = await import('../services/apiFootball.js');
     const group = getGroup(sessionId);
     const style = group?.style || 'hype';
 
@@ -167,7 +170,16 @@ async function handleFollow(sessionId, text) {
   }
 
   followMatch(sessionId, m.id);
-  initMatchState(m.id, {});
+  initMatchState(m.id, {
+    homeScore: m.home_score ?? 0,
+    awayScore: m.away_score ?? 0,
+    status: m.status,
+  });
+
+  if (m.status === 'LIVE' || m.status === 'HT') {
+    const detail = await getMatchDetail(String(m.id));
+    seedMatchEvents(m.id, buildEvents(detail.events, m));
+  }
 
   // Persist followed teams in Redis push notification store
   try {
@@ -333,11 +345,10 @@ function helpText() {
     `*/status* — See what you're following\n\n` +
     `*What I send automatically:*\n` +
     `🔔 Pre-match bulletin (30 mins before)\n` +
-    `⚽ Goal alerts with odds context\n` +
+    `⚽ Goal alerts\n` +
     `🟥 Red card alerts\n` +
     `📊 Half-time report\n` +
     `🏁 Full-time wrap-up\n` +
-    `📈 Big odds shift alerts\n\n` +
-    `Powered by TxLINE + Groq AI 🤖`
+    `Powered by API-Football + Groq AI`
   );
 }

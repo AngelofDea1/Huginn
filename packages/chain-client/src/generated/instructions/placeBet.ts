@@ -40,14 +40,13 @@ import {
 import {
   getAccountMetaFactory,
   getAddressFromResolvedInstructionAccount,
-  getNonNullResolvedInstructionInput,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findConfigPda, findMarketPda } from "../pdas";
+import { findConfigPda } from "../pdas";
 import { HUGINN_PROGRAM_ADDRESS } from "../programs";
 
 export const PLACE_BET_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -119,13 +118,13 @@ export type PlaceBetInstruction<
 
 export type PlaceBetInstructionData = {
   discriminator: ReadonlyUint8Array;
-  fixtureId: bigint;
+  marketId: bigint;
   outcome: number;
   amount: bigint;
 };
 
 export type PlaceBetInstructionDataArgs = {
-  fixtureId: number | bigint;
+  marketId: number | bigint;
   outcome: number;
   amount: number | bigint;
 };
@@ -134,7 +133,7 @@ export function getPlaceBetInstructionDataEncoder(): FixedSizeEncoder<PlaceBetIn
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["fixtureId", getU64Encoder()],
+      ["marketId", getU64Encoder()],
       ["outcome", getU8Encoder()],
       ["amount", getU64Encoder()],
     ]),
@@ -145,7 +144,7 @@ export function getPlaceBetInstructionDataEncoder(): FixedSizeEncoder<PlaceBetIn
 export function getPlaceBetInstructionDataDecoder(): FixedSizeDecoder<PlaceBetInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["fixtureId", getU64Decoder()],
+    ["marketId", getU64Decoder()],
     ["outcome", getU8Decoder()],
     ["amount", getU64Decoder()],
   ]);
@@ -181,7 +180,7 @@ export type PlaceBetAsyncInput<
   actor: TAccountActor;
   payer: TAccountPayer;
   config?: TAccountConfig;
-  market?: TAccountMarket;
+  market: TAccountMarket;
   userVault: TAccountUserVault;
   userVaultTokenAccount?: TAccountUserVaultTokenAccount;
   marketTokenAccount?: TAccountMarketTokenAccount;
@@ -189,7 +188,7 @@ export type PlaceBetAsyncInput<
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
   systemProgram?: TAccountSystemProgram;
-  fixtureId: PlaceBetInstructionDataArgs["fixtureId"];
+  marketId: PlaceBetInstructionDataArgs["marketId"];
   outcome: PlaceBetInstructionDataArgs["outcome"];
   amount: PlaceBetInstructionDataArgs["amount"];
 };
@@ -336,17 +335,6 @@ export async function getPlaceBetInstructionAsync<
   // Resolve default values.
   if (!accounts.config.value) {
     accounts.config.value = await findConfigPda({ programAddress });
-  }
-  if (!accounts.market.value) {
-    accounts.market.value = await findMarketPda(
-      {
-        fixtureId: getNonNullResolvedInstructionInput(
-          "fixtureId",
-          args.fixtureId,
-        ),
-      },
-      { programAddress },
-    );
   }
   if (!accounts.userVaultTokenAccount.value) {
     accounts.userVaultTokenAccount.value = await getProgramDerivedAddress({
@@ -506,7 +494,7 @@ export type PlaceBetInput<
   usdcMint: TAccountUsdcMint;
   tokenProgram?: TAccountTokenProgram;
   systemProgram?: TAccountSystemProgram;
-  fixtureId: PlaceBetInstructionDataArgs["fixtureId"];
+  marketId: PlaceBetInstructionDataArgs["marketId"];
   outcome: PlaceBetInstructionDataArgs["outcome"];
   amount: PlaceBetInstructionDataArgs["amount"];
 };
