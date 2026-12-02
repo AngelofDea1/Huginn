@@ -114,13 +114,13 @@ These settings enable persistent profiles and the web wallet flow. They do not d
 
 | Variable | Service | What to enter |
 |---|---|---|
-| `HUGINN_WEB_URL` | `huginn-web` | The website's public HTTPS origin, with no path or trailing route. The Blueprint sets the default Render URL. |
+| `HUGINN_WEB_URL` | `huginn-web` | The exact public HTTPS origin shown on the `huginn-web` service page, with no path or trailing route. Render may add a suffix to the service URL. |
 | `HUGINN_API_URL` | `huginn-web`, `huginn-telegram`, `huginn-discord` | The existing WhatsApp fixture service's public HTTPS origin. |
 | `HUGINN_SESSION_SECRET` | `huginn-web` | A new random value of at least 32 characters. Keep it private. |
 | `HUGINN_INTERNAL_API_TOKEN` | `huginn-web`, `huginn-telegram`, `huginn-discord` | One shared random value, at least 32 characters. Use exactly the same value on all three services. |
 | `UPSTASH_REDIS_REST_URL` | `huginn-web` | Upstash REST URL. |
 | `UPSTASH_REDIS_REST_TOKEN` | `huginn-web` | Secret REST token for that Upstash database. |
-| `HUGINN_PROFILE_API_URL` | `huginn-telegram`, `huginn-discord` | Set by the Blueprint to the new website's Render URL. |
+| `HUGINN_PROFILE_API_URL` | `huginn-telegram`, `huginn-discord` | The exact public HTTPS origin shown on the `huginn-web` service page. The Blueprint sets this value. |
 
 Generate two different secrets locally, then enter them directly in Render. Do not paste them into chat:
 
@@ -129,7 +129,7 @@ openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-In Render, open each named service's **Environment** settings and add the values. The web profile service needs Redis credentials and the session secret; the existing WhatsApp service also uses Redis for its own state. You may use the same Upstash database or a separate one. Copy the internal token to `huginn-web`, `huginn-telegram`, and `huginn-discord`. The Blueprint sets `HUGINN_PROFILE_API_URL`; point `HUGINN_API_URL` on all three new services at the existing WhatsApp fixture service. Redeploy after changing variables.
+In Render, open each named service's **Environment** settings and add the values. The web profile service needs Redis credentials and the session secret; the existing WhatsApp service also uses Redis for its own state. You may use the same Upstash database or a separate one. Copy the internal token to `huginn-web`, `huginn-telegram`, and `huginn-discord`. The Blueprint sets `HUGINN_PROFILE_API_URL` to the exact public URL assigned to `huginn-web`; point `HUGINN_API_URL` on all three new services at the existing WhatsApp fixture service. Redeploy after changing variables.
 
 For local development, copy `apps/web/.env.example` to `apps/web/.env.local`. The adapter examples are `packages/adapters/telegram/.env.example` and `packages/adapters/discord/.env.example`. Use different random values from production.
 
