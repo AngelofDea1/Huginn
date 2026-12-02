@@ -3,74 +3,153 @@ import { Navigation } from "@/components/landing/navigation";
 import { HeroSection } from "@/components/landing/hero-section";
 import { FooterSection } from "@/components/landing/footer-section";
 
-const principles = [
-  {
-    title: "One Huginn identity",
-    description: "Link your wallet and chat profiles once, then carry your preferences between rooms.",
-  },
-  {
-    title: "Markets stay distinct",
-    description: "Every message and confirmation names the market it belongs to.",
-  },
-  {
-    title: "Your wallet stays yours",
-    description: "Huginn routes market actions. It does not custody user funds.",
-  },
-];
-
-export default function Home() {
+export default function HomePage() {
   return (
-    <main className="relative min-h-screen overflow-x-hidden">
+    <main className="min-h-screen bg-background text-foreground">
       <Navigation />
       <HeroSection />
-      <section className="border-t border-border py-20">
-        <div className="mx-auto max-w-6xl px-6 lg:px-8">
-          <div className="grid gap-5 md:grid-cols-2">
-            <article className="rounded-3xl border border-border bg-card p-8 sm:p-10">
-              <h2 className="text-2xl font-semibold">For people</h2>
-              <p className="mt-3 max-w-lg leading-relaxed text-muted-foreground">
-                Follow markets from Telegram, Discord, or WhatsApp, with your active market visible in the conversation.
-              </p>
-              <Link
-                href="/playground"
-                className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                See the chat flow
-              </Link>
-            </article>
-            <article className="rounded-3xl border border-border bg-card p-8 sm:p-10">
-              <h2 className="text-2xl font-semibold">For market teams</h2>
-              <p className="mt-3 max-w-lg leading-relaxed text-muted-foreground">
-                Give users a chat interface for your market through a documented connector, without handing Huginn custody.
-              </p>
-              <Link
-                href="/integrations"
-                className="mt-6 inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-secondary"
-              >
-                Explore integrations
-              </Link>
-            </article>
-          </div>
-        </div>
-      </section>
-      <section className="border-t border-border bg-secondary/10 py-20">
-        <div className="mx-auto max-w-6xl px-6 lg:px-8">
-          <div className="mx-auto mb-10 max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Markets in context</h2>
-            <p className="mt-3 leading-relaxed text-muted-foreground">
-              A chat is a room. A market is always named. Your portfolio can span both.
+
+      <section className="border-t border-border bg-background px-6 py-22">
+        <div className="mx-auto max-w-[1120px]">
+          <div className="mx-auto mb-12 flex max-w-[680px] flex-col gap-4 text-center">
+            <h2 className="m-0 font-heading text-3xl font-normal leading-[1.15] tracking-normal text-foreground sm:text-[44px]">
+              Three steps to your first bet
+            </h2>
+            <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+              Set up once on the website. After that, everything happens in chat.
             </p>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {principles.map((principle) => (
-              <article key={principle.title} className="rounded-2xl border border-border bg-card p-6">
-                <h3 className="text-lg font-semibold">{principle.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{principle.description}</p>
-              </article>
-            ))}
+          <div className="grid gap-5 md:grid-cols-3">
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-7">
+              <div className="font-heading text-[15px] font-normal text-primary">Step 1</div>
+              <h3 className="m-0 font-heading text-[22px] font-normal text-foreground">
+                Connect your wallet
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Sign one message with your Solana wallet. Huginn never sees your keys.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-7">
+              <div className="font-heading text-[15px] font-normal text-primary">Step 2</div>
+              <h3 className="m-0 font-heading text-[22px] font-normal text-foreground">
+                Link your chats
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Connect Telegram or Discord with a one-time link, then fund your vault with USDC.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-7">
+              <div className="font-heading text-[15px] font-normal text-primary">Step 3</div>
+              <h3 className="m-0 font-heading text-[22px] font-normal text-foreground">
+                Bet from chat
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Use a capped chat key to bet in DMs or groups. Withdraw any time from the website.
+              </p>
+            </div>
           </div>
         </div>
       </section>
+
+      <section className="border-t border-border bg-card px-6 py-22">
+        <div className="mx-auto max-w-[1120px]">
+          <div className="mx-auto mb-12 flex max-w-[680px] flex-col gap-4 text-center">
+            <h2 className="m-0 font-heading text-3xl font-normal leading-[1.15] tracking-normal text-foreground sm:text-[44px]">
+              Built to keep you in control
+            </h2>
+            <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+              Small bets from chat, with limits you set and results anyone can check.
+            </p>
+          </div>
+          <div className="grid gap-10 rounded-2xl border border-border bg-card p-10 md:grid-cols-3">
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 font-heading text-[20px] font-normal text-foreground">
+                Your own vault
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Funds sit in a vault only your wallet can withdraw from.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 font-heading text-[20px] font-normal text-foreground">
+                Capped chat key
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Set a per-bet limit, a daily limit and an expiry. Revoke it in one click.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 font-heading text-[20px] font-normal text-foreground">
+                Public results
+              </h3>
+              <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
+                Every result shows two score sources and the settlement transaction.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-border bg-background px-6 py-22">
+        <div className="mx-auto max-w-[1120px]">
+          <div className="mx-auto mb-12 flex max-w-[680px] flex-col gap-4 text-center">
+            <h2 className="m-0 font-heading text-3xl font-normal leading-[1.15] tracking-normal text-foreground sm:text-[44px]">
+              One wallet, every market
+            </h2>
+            <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+              Huginn works with more than one prediction market, and always tells you which one you are in.
+            </p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-9">
+              <h3 className="m-0 font-heading text-[26px] font-normal text-foreground">
+                For fans
+              </h3>
+              <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+                Follow matches, bet before kickoff, and get goal and red card alerts in your DMs.
+              </p>
+              <Link
+                href="/markets"
+                className="mt-2 inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-transparent px-6.5 text-[15px] font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
+              >
+                See the markets
+              </Link>
+            </div>
+            <div className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-9">
+              <h3 className="m-0 font-heading text-[26px] font-normal text-foreground">
+                For prediction markets
+              </h3>
+              <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+                Add a connector and your users can browse and bet on your markets from Telegram and Discord.
+              </p>
+              <Link
+                href="/for-markets"
+                className="mt-2 inline-flex min-h-12 items-center justify-center rounded-xl border border-border bg-transparent px-6.5 text-[15px] font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
+              >
+                Integrate your market
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-border bg-card px-6 py-24">
+        <div className="mx-auto flex max-w-[1120px] flex-col items-center gap-5 text-center">
+          <h2 className="m-0 font-heading text-3xl font-normal leading-[1.15] tracking-normal text-foreground sm:text-[40px]">
+            Place your first bet in five minutes.
+          </h2>
+          <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">
+            Devnet only. Test USDC is free.
+          </p>
+          <Link
+            href="/start"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6.5 text-[15px] font-semibold text-primary-foreground no-underline transition-colors hover:bg-primary/90"
+          >
+            Get started
+          </Link>
+        </div>
+      </section>
+
       <FooterSection />
     </main>
   );

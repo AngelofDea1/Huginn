@@ -1,130 +1,59 @@
-"use client";
-
-import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Menu, X } from "lucide-react";
 
-const navLinks = [
-  { name: "Home", href: "/" },
-  { name: "Markets", href: "/markets" },
-  { name: "Playground", href: "/playground" },
-  { name: "For markets", href: "/integrations" },
-  { name: "Docs", href: "/docs" },
-  { name: "Dashboard", href: "/dashboard" },
+const navItems = [
+  { href: "/markets", label: "Markets" },
+  { href: "/playground", label: "Playground" },
+  { href: "/for-markets", label: "For markets" },
+  { href: "/docs", label: "Docs" },
 ];
 
 export function Navigation() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  function isActive(href: string) {
-    return href === "/" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-  }
-
   return (
-    <nav
-      className="fixed left-1/2 top-4 z-50 w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2"
-      aria-label="Main navigation"
-    >
-      <div className="flex items-center justify-between gap-3 rounded-full border border-border bg-background/95 p-2 shadow-lg backdrop-blur">
-        <Link href="/" className="flex h-10 shrink-0 items-center gap-2 rounded-full px-3" aria-label="Huginn home">
-          <Image
-            src="/raven-logo-v2.jpeg"
-            alt=""
-            width={28}
-            height={28}
-            className="rounded-full object-cover"
-          />
-          <span className="font-heading text-base">Huginn</span>
-        </Link>
-
-        <ul className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  }`}
-                  aria-current={active ? "page" : undefined}
-                >
-                  {link.name}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-
+    <header className="border-b border-border bg-background">
+      <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-6 py-3.5">
         <Link
-          href="/wallet"
-          className="hidden min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:bg-secondary sm:inline-flex"
+          href="/"
+          className="inline-flex min-h-11 items-center gap-2.5 text-lg font-semibold text-foreground no-underline"
         >
-          Wallet
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+            <rect width="28" height="28" rx="8" className="fill-primary" />
+            <path
+              d="M6 19 L14 7 L22 19 L16.5 15.5 L14 20 L11.5 15.5 Z"
+              className="fill-primary-foreground"
+            />
+          </svg>
+          <span className="font-heading text-[19px] font-normal tracking-normal text-foreground">
+            Huginn
+          </span>
         </Link>
 
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-foreground md:hidden"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-navigation"
-          onClick={() => setMobileOpen((open) => !open)}
-        >
-          {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-        </button>
-      </div>
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="inline-flex min-h-11 items-center rounded-[10px] px-4 text-[15px] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
 
-      {mobileOpen && (
-        <>
-          <button
-            type="button"
-            className="fixed inset-0 z-40 bg-black/50 md:hidden"
-            aria-label="Close navigation menu"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div
-            id="mobile-navigation"
-            className="absolute right-0 top-14 z-50 w-full rounded-2xl border border-border bg-background p-3 shadow-xl md:hidden"
+        <div className="flex items-center gap-2">
+          <Link
+            href="/account"
+            className="inline-flex min-h-11 items-center px-3.5 text-[15px] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground"
           >
-            <ul className="grid gap-1">
-              {navLinks.map((link) => {
-                const active = isActive(link.href);
-                return (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className={`flex min-h-11 items-center rounded-xl px-4 text-sm font-medium ${
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      }`}
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      {link.name}
-                    </Link>
-                  </li>
-                );
-              })}
-              <li>
-                <Link
-                  href="/wallet"
-                  className="flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold hover:bg-secondary"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Wallet
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </>
-      )}
-    </nav>
+            Account
+          </Link>
+          <Link
+            href="/start"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground no-underline transition-colors hover:bg-primary/90"
+          >
+            Get started
+          </Link>
+        </div>
+      </div>
+    </header>
   );
 }
