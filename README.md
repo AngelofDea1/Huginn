@@ -4,7 +4,7 @@ Huginn is building a Solana football prediction-market experience for chat commu
 
 ## Status
 
-The existing WhatsApp match-alert bot remains separate. Telegram and Discord support private wallet linking, profile access, and links to the web betting flow. The web app supports owner-signed devnet transactions, but the Anchor program has not been deployed or initialized on devnet, so there are no live markets to bet on. Chat bets require a wallet confirmation on the website; automatic or delegated chat signing is not implemented.
+The existing Render `Huginn` Docker service remains the WhatsApp match-alert bot. Telegram and Discord support private wallet linking, profile access, and links to the web betting flow. The web app supports owner-signed devnet transactions, but the Anchor program has not been deployed or initialized on devnet, so there are no live markets to bet on. Chat bets require a wallet confirmation on the website; automatic or delegated chat signing is not implemented.
 
 The program is unaudited. Result handling uses a trusted resolver with public evidence. It does not verify TxLINE's Merkle proof on-chain.
 
