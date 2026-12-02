@@ -1,0 +1,23 @@
+{
+  "name": "huginn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "packages/adapters/*"
+  ],
+  "scripts": {
+    "test": "npm run test:core && npm run test:whatsapp && npm run test:telegram",
+    "test:core": "node --experimental-strip-types --test packages/core/test/*.test.ts",
+    "test:whatsapp": "npm run test --workspace @huginn/whatsapp-adapter",
+    "test:telegram": "npm run test --workspace @huginn/telegram-adapter",
+    "build:web": "npm run build --workspace @huginn/web",
+    "build:program": "NO_DNA=1 anchor build",
+    "test:program": "NO_DNA=1 anchor test"
+  }
+}

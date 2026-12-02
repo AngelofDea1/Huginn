@@ -1,49 +1,53 @@
 # Huginn
 
-> An autonomous, dual-interface fan experience powered by real-time telemetry and generative AI.
+Huginn is prototyping a Solana football prediction market for group chats, with one pari-mutuel pool per match shared across rooms. Wallet linking and chat betting are not live.
 
-## The Vision
-In Norse mythology, Huginn (meaning "thought") is one of Odin's ravens, flying across the world to gather information and bring it back to him. We bring this myth into the modern digital era. Huginn scours real-time match data streams and delivers the most critical, up-to-the-second football updates directly to fans right in their WhatsApp chats.
+## Status
 
-By operating primarily within WhatsApp, Huginn removes onboarding friction for traditional sports fans. Once engaged with hyper-personalized AI commentary and live updates, these fans are perfectly positioned for seamless onboarding into the Solana ecosystem and broader Web3 applications (such as in-chat wallet creation for digital collectibles and sweepstakes).
+The existing WhatsApp match-alert bot is the starting product. The Anchor program and new web experience are prototypes, not production betting services. The web preview does not connect wallets, chats, score feeds, or submit transactions. Do not deposit real funds or deploy to mainnet.
 
-## Project Structure
+The program is unaudited. Result handling uses a trusted resolver with public evidence. It does not verify TxLINE's Merkle proof on-chain.
 
-Huginn is composed of two main applications:
+## Workspace
 
-- **Frontend (`frontend`)**: A modern Next.js web dashboard that provides a synchronized live overview of matches, events, and bot interactions.
-- **Backend/Bot (`bot`)**: A Node.js based WhatsApp bot using `@whiskeysockets/baileys` and TxLINE API to broadcast live match updates, AI commentary, and ElevenLabs voice notes to WhatsApp groups.
+- `programs/huginn` — Anchor prototype for USDC vaults, match pools, limited chat keys, resolution, claims, and refunds.
+- `packages/core` — pool rules and payout math.
+- `packages/adapters/whatsapp` — existing WhatsApp match-alert bot and its retained static website.
+- `packages/adapters/telegram` — authenticated Telegram webhook transport. Wallet linking and betting are disabled.
+- `apps/web` — Next.js preview for matches, wallet setup, chat rollout, leaderboards, and result evidence.
 
-## Getting Started
+Telegram is the first planned betting adapter, followed by Discord. The Telegram package currently supports only pilot/status replies; it is not connected to the market program. Discord and WhatsApp betting remain unimplemented. Existing WhatsApp match alerts remain separate from the new betting flow.
 
-### Prerequisites
+The planned delegated signer is Turnkey-managed per user. The user's wallet remains in control of withdrawals and must authorize the chat key and its on-chain limits. Turnkey is selected but not configured; no wallet-linking or betting transactions are enabled.
 
-- Node.js (v18+)
-- TxLINE API credentials
-- Groq API Key
-- ElevenLabs API Key (Optional)
+## Development
 
-### Installation
+Requirements: Node.js 22.6+, Rust, Anchor CLI 1.2.2, and Solana CLI 4.1.2.
 
-Clone the repository and install dependencies for both projects.
-
-#### Bot Setup
-```bash
-cd bot
+```sh
 npm install
+npm test
 ```
-Create a `.env` file referencing the `.env.example`. Then run `npm start` to generate the WhatsApp linking QR code.
 
-#### Frontend Setup
-```bash
-cd frontend
-npm install
+Configure platform credentials only in deployment-managed secret storage. Never paste tokens or wallet keys into chat or commit them. The Telegram webhook can be registered after the service has a public HTTPS URL:
+
+```sh
+npm run set-webhook --workspace @huginn/telegram-adapter
 ```
-Run the development server using `npm run dev`.
 
-## Documentation
+The command requires `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_WEBHOOK_URL` in the environment. It was not run as part of this work.
 
-For a detailed breakdown of the system architecture, file structures, components, services, and APIs, please refer to the [DOCUMENTATION.md](./DOCUMENTATION.md).
+See [INTEGRATION_SETUP.md](./INTEGRATION_SETUP.md) for the exact credential checklist, where to get each value, and which integrations are not ready for credentials yet.
 
-- [CHANGELOG.md](./CHANGELOG.md) - Version history and updates.
-- [PREVIEW.md](./PREVIEW.md) - High-level visual descriptions and project showcases.
+`Anchor.toml` keeps localnet as the default and includes a devnet program mapping. The program was built but not deployed.
+
+```sh
+NO_DNA=1 cargo test -p huginn --lib
+NO_DNA=1 anchor build
+```
+
+Run the web app with `npm run dev --workspace=@huginn/web`. Run the retained WhatsApp service with `npm run dev --workspace=@huginn/whatsapp-adapter`; it still requires its existing provider credentials.
+
+Never commit `.env` files, wallet keypairs, or chat-session data. Any WhatsApp device unlinking and rotation of credentials that were previously committed must be completed manually with the relevant provider. The program and chat integrations are prototypes; do not use real funds or deploy to mainnet.
+
+See [DOCUMENTATION.md](./DOCUMENTATION.md) for the architecture and current trust model.

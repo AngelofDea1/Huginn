@@ -3,10 +3,15 @@ node_modules/
 .env.*
 !.env.example
 .DS_Store
+.vscode/mcp.json
+*.tsbuildinfo
 .next/
 out/
 build/
 dist/
+target/
+.anchor/
+.next/
 coverage/
 .baileys_auth/
 .wwebjs_auth/

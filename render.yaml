@@ -2,8 +2,8 @@ services:
   - type: web
     name: huginn-bot
     runtime: docker
-    dockerfilePath: ./wcbot 2/Dockerfile
-    dockerContext: ./wcbot 2
+    dockerfilePath: ./packages/adapters/whatsapp/Dockerfile
+    dockerContext: .
     branch: main
     envVars:
       - key: PORT
@@ -14,11 +14,25 @@ services:
         value: https://txline.txodds.com/api
       - key: WA_NUMBER
         value: "2349026755711"
-      - key: TXLINE_JWT
-        sync: false
       - key: TXLINE_API_KEY
         sync: false
       - key: GROQ_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_EMAIL
+        value: mailto:support@huginn-sports.com
+      - key: PUSH_SEND_SECRET
+        sync: false
+      - key: RESET_SECRET
         sync: false
       - key: WA_AUTH_DATA
         sync: false
@@ -29,11 +43,30 @@ services:
     name: huginn
     runtime: node
     branch: main
-    buildCommand: cd "huginn-website-build (1)" && npm install && npm run build
-    startCommand: cd "huginn-website-build (1)" && npm start
+    buildCommand: npm ci && npm run build:web
+    startCommand: npm run start --workspace=@huginn/web
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 20.11.0
+        value: 24.14.0
+      - key: HUGINN_API_URL
+        sync: false
+
+  - type: web
+    name: huginn-telegram
+    runtime: node
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/telegram-adapter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
 
