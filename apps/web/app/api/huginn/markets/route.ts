@@ -51,7 +51,7 @@ export async function GET() {
     }
 
     const config = maybeConfig.data;
-    const [operatorAddress] = await findOperatorPda({ operatorId: 1n });
+    const [operatorAddress] = await findOperatorPda({ operatorId: BigInt(1) });
     const marketResults = await Promise.all(
       fixtures.map(async (fixture) => {
         const marketId = BigInt(fixture.id!);
@@ -63,7 +63,7 @@ export async function GET() {
         if (
           !maybeMarket.exists ||
           maybeMarket.programAddress !== HUGINN_PROGRAM_ADDRESS ||
-          maybeMarket.data.fixtureId !== fixtureId ||
+          maybeMarket.data.fixtureId !== marketId ||
           maybeMarket.data.status !== 0 ||
           BigInt(fixture.kickoff) <= BigInt(Math.floor(Date.now() / 1000))
         ) {

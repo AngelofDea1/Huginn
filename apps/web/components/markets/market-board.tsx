@@ -164,7 +164,7 @@ export function MarketBoard() {
         position: positionAddress,
         usdcMint: mint,
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
-        fixtureId: BigInt(market.fixtureId),
+        marketId: BigInt(market.fixtureId),
         outcome,
         amount,
       });
