@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { MarketDemo } from "@/components/markets/market-demo";
+import { MarketBoard } from "@/components/markets/market-board";
 
 export default function MarketsPage() {
   return (
@@ -11,9 +12,11 @@ export default function MarketsPage() {
         <div className="mb-10 max-w-3xl">
           <h1 className="mb-4 text-4xl font-semibold tracking-tight lg:text-6xl">Match market</h1>
           <p className="text-lg leading-relaxed text-muted-foreground">
-            Preview a shared home, draw, and away pool. Betting is not live.
+            Review open devnet pools and confirm any bet in your connected wallet.
           </p>
         </div>
+
+        <MarketBoard />
 
         <MarketDemo />
 

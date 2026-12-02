@@ -21,6 +21,7 @@ export const metadata: Metadata = {
 }
 
 import { PushNotifications, IOSInstallBanner } from "@/components/push-notifications"
+import { SolanaProvider } from "@/components/solana/solana-provider"
 
 export default function RootLayout({
   children,
@@ -36,10 +37,12 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..800&family=Tourney:wght@600;800&display=swap" rel="stylesheet" />
       </head>
       <body className={`font-sans antialiased ${GeistPixelLine.variable}`}>
-        {children}
-        <IOSInstallBanner />
-        <PushNotifications />
-        <Analytics />
+        <SolanaProvider>
+          {children}
+          <IOSInstallBanner />
+          <PushNotifications />
+          <Analytics />
+        </SolanaProvider>
       </body>
     </html>
   )

@@ -56,6 +56,63 @@ test("valid webhook command replies through the Bot API", async () => {
     },
   });
 
+  test("wallet linking is private and uses a one-time web link", async () => {
+    const calls = [];
+    const baseUrl = await startServer({
+      profileApiUrl: "https://huginn.example",
+      internalToken: "test-internal-token-0123456789abcdef",
+      fetchImpl: async (url, options) => {
+        calls.push({ url: String(url), options });
+        if (String(url).endsWith("/api/huginn/link-challenges")) {
+          return Response.json({ url: "https://huginn.example/link?token=short-lived" });
+        }
+        return Response.json({ ok: true });
+      },
+    });
+
+    const groupResponse = await postUpdate(
+      baseUrl,
+      JSON.stringify({
+        message: { text: "/link", from: { id: 77 }, chat: { id: -42, type: "group" } },
+      }),
+    );
+    assert.equal(groupResponse.status, 200);
+    assert.equal(calls.length, 1);
+    assert.match(JSON.parse(calls[0].options.body).text, /direct chat/);
+
+    const directResponse = await postUpdate(
+      baseUrl,
+      JSON.stringify({
+        message: { text: "/link", from: { id: 77 }, chat: { id: 77, type: "private" } },
+      }),
+    );
+    assert.equal(directResponse.status, 200);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[1].url, "https://huginn.example/api/huginn/link-challenges");
+    assert.equal(calls[1].options.headers.authorization, "Bearer test-internal-token-0123456789abcdef");
+    assert.match(JSON.parse(calls[2].options.body).text, /short-lived/);
+  });
+
+  test("profile is never disclosed in a Telegram group", async () => {
+    let profileRequested = false;
+    const baseUrl = await startServer({
+      profileApiUrl: "https://huginn.example",
+      internalToken: "test-internal-token-0123456789abcdef",
+      fetchImpl: async (url) => {
+        if (String(url).includes("/api/huginn/chat-profile")) profileRequested = true;
+        return Response.json({ ok: true });
+      },
+    });
+
+    await postUpdate(
+      baseUrl,
+      JSON.stringify({
+        message: { text: "/profile", from: { id: 77 }, chat: { id: -42, type: "group" } },
+      }),
+    );
+    assert.equal(profileRequested, false);
+  });
+
   const response = await postUpdate(
     baseUrl,
     JSON.stringify({ update_id: 1, message: { text: "/help@HuginnBot", chat: { id: -42 } } }),
@@ -66,7 +123,45 @@ test("valid webhook command replies through the Bot API", async () => {
   assert.match(calls[0].url, /\/sendMessage$/);
   const payload = JSON.parse(calls[0].options.body);
   assert.equal(payload.chat_id, -42);
-  assert.match(payload.text, /Betting is not enabled/);
+  assert.match(payload.text, /Commands: \/live/);
+});
+
+test("live and market commands use the configured fixture feed", async () => {
+  const calls = [];
+  const baseUrl = await startServer({
+    apiUrl: "https://huginn.example",
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      if (String(url).endsWith("/api/live")) {
+        return {
+          ok: true,
+          json: async () => ({
+            live: [{
+              home_team: { name: "Brazil" },
+              away_team: { name: "Nigeria" },
+              kickoff_time: "2026-12-02T18:00:00Z",
+              status: "LIVE",
+              minute: 63,
+              home_score: 2,
+              away_score: 1,
+            }],
+            upcoming: [],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    },
+  });
+
+  const response = await postUpdate(
+    baseUrl,
+    JSON.stringify({ message: { text: "/live", chat: { id: 1 } } }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, "https://huginn.example/api/live");
+  assert.equal(JSON.parse(calls[1].options.body).text, "Live now\nBrazil 2-1 Nigeria | 63'");
 });
 
 test("rejects requests without the configured Telegram webhook secret", async () => {

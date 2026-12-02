@@ -1,28 +1,20 @@
 import Link from "next/link";
-import { ArrowRight, Coins, KeyRound, Link2, Wallet } from "lucide-react";
+import { ArrowRight, Coins, Wallet } from "lucide-react";
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
+import { WalletIdentityFlow } from "@/components/solana/wallet-identity-flow";
+import { WalletVault } from "@/components/solana/wallet-vault";
 
 const setupSteps = [
   {
     icon: Wallet,
     title: "Connect a wallet",
-    description: "Use your wallet to create and control your Huginn vault.",
+    description: "Sign a message to link your profile. No transaction is sent.",
   },
   {
     icon: Coins,
     title: "Fund your vault",
-    description: "Deposit USDC. Only your wallet can withdraw from the program vault.",
-  },
-  {
-    icon: Link2,
-    title: "Link a chat",
-    description: "Confirm your chat identity with a one-time code.",
-  },
-  {
-    icon: KeyRound,
-    title: "Set bet limits",
-    description: "Authorize a chat key with a per-bet cap, daily cap, and expiry.",
+    description: "Deposit the configured USDC mint from your wallet.",
   },
 ];
 
@@ -39,12 +31,14 @@ export default function WalletPage() {
           <p className="text-lg leading-relaxed text-muted-foreground">
             Fund once, then place capped bets from a linked chat.
           </p>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Preview only. Wallet connections and transactions are not enabled.
-          </p>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Wallet setup steps">
+        <div className="mb-8">
+          <WalletIdentityFlow />
+        </div>
+        <WalletVault />
+
+        <section className="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Wallet setup steps">
           {setupSteps.map(({ icon: Icon, title, description }, index) => (
             <article key={title} className="rounded-2xl border border-border bg-card p-6">
               <span className="mb-5 block font-mono text-sm text-primary">0{index + 1}</span>
@@ -56,9 +50,9 @@ export default function WalletPage() {
         </section>
 
         <section className="mt-6 rounded-2xl border border-border bg-secondary/10 p-6 sm:p-8">
-          <h2 className="mb-3 text-xl font-semibold">What the chat key can do</h2>
+          <h2 className="mb-3 text-xl font-semibold">Your funds stay under your control</h2>
           <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            It can place bets in open markets within your limits. It cannot withdraw funds or change its own limits. Only your wallet can withdraw from the program vault.
+            Betting and vault changes require your connected wallet to sign. Huginn never receives your seed phrase or private key. Only your wallet can withdraw funds.
           </p>
         </section>
 

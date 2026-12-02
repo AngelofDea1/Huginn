@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 const STORAGE_KEY = "huginn_setup_preview_v2";
 const LEGACY_STORAGE_KEY = "huginn_setup_preview_v1";
@@ -105,22 +106,66 @@ export function SetupWizard() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [cloudProfile, setCloudProfile] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (!stored) return;
-      const parsed: unknown = JSON.parse(stored);
-      const normalized = isSetupPreferences(parsed) ? parsed : migrateLegacyPreferences(parsed);
-      if (!normalized) {
-        setError("Saved preferences could not be read.");
-        return;
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        const normalized = isSetupPreferences(parsed) ? parsed : migrateLegacyPreferences(parsed);
+        if (!normalized) {
+          setError("Saved preferences could not be read.");
+        } else {
+          setPreferences(normalized);
+          setSaved(true);
+        }
       }
-      setPreferences(normalized);
-      setSaved(true);
     } catch {
       setError("Could not load preferences from this browser.");
     }
+
+    async function loadCloudProfile() {
+      try {
+        const response = await fetch("/api/huginn/profile", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (response.status === 401) return;
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+              ? payload.error
+              : "Could not load your Huginn profile.";
+          throw new Error(message);
+        }
+        const cloudPreferences =
+          payload && typeof payload === "object" && "preferences" in payload
+            ? payload.preferences
+            : null;
+        if (!isSetupPreferences(cloudPreferences)) {
+          throw new Error("Huginn returned invalid profile preferences.");
+        }
+        if (!active) return;
+        setPreferences(cloudPreferences);
+        setSaved(true);
+        setCloudProfile(true);
+        setError("");
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudPreferences));
+      } catch (cause) {
+        if (!active || controller.signal.aborted) return;
+        setError(cause instanceof Error ? cause.message : "Could not sync your Huginn profile.");
+      }
+    }
+
+    void loadCloudProfile();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   function toggleChannel(channel: Channel) {
@@ -171,7 +216,7 @@ export function SetupWizard() {
     setPreferences((current) => ({ ...current, eventTypes: toggleItem(current.eventTypes, eventType) }));
   }
 
-  function clearPreferences() {
+  async function clearPreferences() {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -181,21 +226,68 @@ export function SetupWizard() {
       setSaved(false);
       setError("");
       setNotice("Preferences cleared.");
+      setCloudProfile(false);
     } catch {
       setError("Could not clear preferences.");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/huginn/profile", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(initialPreferences),
+      });
+      if (response.status !== 401 && !response.ok) {
+        setError("Cleared in this browser, but could not reset your Huginn profile.");
+      } else if (response.ok) {
+        setNotice("Preferences cleared from this browser and your Huginn profile.");
+      }
+    } catch {
+      setError("Cleared in this browser, but could not reset your Huginn profile.");
     }
   }
 
-  function savePreferences() {
+  async function savePreferences() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
       setSaved(true);
       setError("");
+      setCloudProfile(false);
       setNotice("Preferences saved in this browser.");
     } catch {
       setSaved(false);
       setNotice("");
       setError("Could not save preferences in this browser.");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/huginn/profile", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(preferences),
+      });
+      if (response.status === 401) {
+        setNotice("Saved in this browser. Connect a wallet to sync across Huginn chats.");
+        return;
+      }
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+            ? payload.error
+            : "Could not save your Huginn profile.";
+        throw new Error(message);
+      }
+      setCloudProfile(true);
+      setNotice("Preferences saved to your Huginn profile.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? `Saved in this browser, but not to your Huginn profile: ${cause.message}`
+          : "Saved in this browser, but could not sync your Huginn profile.",
+      );
     }
   }
 
@@ -411,7 +503,7 @@ export function SetupWizard() {
               <ChevronRight />
             </Button>
           ) : (
-            <Button type="button" onClick={savePreferences}>
+            <Button type="button" onClick={() => void savePreferences()}>
               Save preferences
             </Button>
           )}
@@ -422,13 +514,23 @@ export function SetupWizard() {
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Preview only. Preferences stay in this browser and do not link a chat or wallet.
+              {cloudProfile
+                ? "Preferences are saved to your Huginn profile and can follow linked chats."
+                : "Preferences stay in this browser until you connect a wallet."}
           </p>
         </div>
+          {!cloudProfile && (
+            <Link
+              href="/wallet"
+              className="mt-4 inline-flex text-sm font-medium underline underline-offset-4"
+            >
+              Connect wallet to sync
+            </Link>
+          )}
           {saved && (
             <button
               type="button"
-              onClick={clearPreferences}
+              onClick={() => void clearPreferences()}
               className="mt-4 text-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Clear saved preferences

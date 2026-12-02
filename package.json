@@ -12,12 +12,19 @@
     "packages/adapters/*"
   ],
   "scripts": {
-    "test": "npm run test:core && npm run test:whatsapp && npm run test:telegram",
+    "test": "npm run test:core && npm run test:profile --workspace=@huginn/web && npm run test:whatsapp && npm run test:telegram && npm run test:discord",
     "test:core": "node --experimental-strip-types --test packages/core/test/*.test.ts",
     "test:whatsapp": "npm run test --workspace @huginn/whatsapp-adapter",
     "test:telegram": "npm run test --workspace @huginn/telegram-adapter",
+    "test:discord": "npm run test --workspace @huginn/discord-adapter",
     "build:web": "npm run build --workspace @huginn/web",
+    "generate:chain-client": "NO_DNA=1 anchor build && node scripts/generate-chain-client.js",
     "build:program": "NO_DNA=1 anchor build",
     "test:program": "NO_DNA=1 anchor test"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "^1.5.6",
+    "@codama/renderers-js": "^2.9.1",
+    "codama": "^1.11.0"
   }
 }

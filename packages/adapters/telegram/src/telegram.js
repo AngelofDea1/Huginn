@@ -1,13 +1,16 @@
+import { fetchFixtureFeed, formatFixtureReply } from "@huginn/core/fixtures";
+import { createWalletLink, fetchChatProfile } from "@huginn/core/profile";
+
 const COMMAND_RE = /^\/([a-z0-9_]+)(?:@[a-z0-9_]+)?(?:\s|$)/i;
 
 const REPLIES = {
-  start: "Huginn's Telegram devnet pilot is being prepared. Wallets and betting are not enabled.",
-  help: "Commands: /markets, /wallet, /bet, /status. Betting is not enabled in this pilot.",
-  markets: "Market listings are not connected yet. No live markets are available in this bot.",
-  wallet: "Wallet linking is not enabled yet. Never send a seed phrase or private key in chat.",
-  bet: "Betting is disabled. Huginn will require a wallet-authorized limit before any chat bet.",
-  status: "Telegram is in pilot mode. No wallet or on-chain actions are enabled.",
+  start: "Huginn's Telegram pilot can show live fixtures. Markets and betting are not enabled.",
+  help: "Commands: /live, /schedule, /markets, /link, /profile, /bet, /status.",
+  status: "Telegram is in pilot mode. Bets are confirmed on the Huginn website with your wallet.",
 };
+
+const FIXTURE_COMMANDS = new Set(["live", "schedule", "markets"]);
+const PRIVATE_COMMANDS = new Set(["link", "wallet", "profile"]);
 
 function isChatId(value) {
   return (
@@ -16,7 +19,17 @@ function isChatId(value) {
   );
 }
 
-export async function handleTelegramUpdate(update, sendMessage) {
+export async function handleTelegramUpdate(
+  update,
+  sendMessage,
+  {
+    apiUrl,
+    profileApiUrl = process.env.HUGINN_PROFILE_API_URL,
+    internalToken = process.env.HUGINN_INTERNAL_API_TOKEN,
+    fetchImpl = fetch,
+    onError = (error) => console.error("Telegram command failed:", error?.name ?? "Error"),
+  } = {},
+) {
   const message = update?.message;
   if (typeof message?.text !== "string" || !isChatId(message.chat?.id)) {
     return false;
@@ -25,7 +38,95 @@ export async function handleTelegramUpdate(update, sendMessage) {
   const match = COMMAND_RE.exec(message.text.trim());
   if (!match) return false;
 
-  const reply = REPLIES[match[1].toLowerCase()] ?? REPLIES.help;
+  const command = match[1].toLowerCase();
+  let reply;
+
+  if (PRIVATE_COMMANDS.has(command) && message.chat?.type !== "private") {
+    reply = "Open a direct chat with Huginn to link a wallet or view your profile.";
+  } else if (command === "link" || command === "wallet") {
+    if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
+      reply = "Wallet linking is not configured on this service yet.";
+    } else {
+      try {
+        const url = await createWalletLink(
+          profileApiUrl,
+          internalToken,
+          "telegram",
+          String(message.from.id),
+          fetchImpl,
+        );
+        reply = `Link your wallet with this one-time link:\n${url}\n\nIt expires in 10 minutes. Huginn will never ask for your seed phrase or private key.`;
+      } catch (error) {
+        onError(error);
+        reply = "Wallet linking is temporarily unavailable. Try again shortly.";
+      }
+    }
+  } else if (command === "profile") {
+    if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
+      reply = "Your profile service is not configured yet.";
+    } else {
+      try {
+        const profile = await fetchChatProfile(
+          profileApiUrl,
+          internalToken,
+          "telegram",
+          String(message.from.id),
+          fetchImpl,
+        );
+        if (!profile?.linked) {
+          reply = "No wallet is linked. Use /link in this direct chat to connect one.";
+        } else {
+          const wallet = profile.wallet;
+          const walletSummary =
+            typeof wallet === "string" ? `${wallet.slice(0, 5)}…${wallet.slice(-5)}` : "linked";
+          const style = profile.preferences?.responseStyle;
+          const setupUrl = new URL("/setup", profileApiUrl).toString();
+          reply = `Wallet: ${walletSummary}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${setupUrl}`;
+        }
+      } catch (error) {
+        onError(error);
+        reply = "Your profile is temporarily unavailable. Try again shortly.";
+      }
+    }
+  } else if (command === "bet") {
+    if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
+      reply = "Open the Huginn website to view markets and connect your wallet.";
+    } else {
+      try {
+        const profile = await fetchChatProfile(
+          profileApiUrl,
+          internalToken,
+          "telegram",
+          String(message.from.id),
+          fetchImpl,
+        );
+        if (!profile?.linked) {
+          reply = "Link your wallet first with /link, then return to /bet.";
+        } else {
+          const marketsUrl = new URL("/markets", profileApiUrl).toString();
+          reply = `Choose an open match and confirm the bet in your wallet:\n${marketsUrl}`;
+        }
+      } catch (error) {
+        onError(error);
+        reply = "Markets are temporarily unavailable. Try again shortly.";
+      }
+    }
+  } else if (FIXTURE_COMMANDS.has(command)) {
+    if (!apiUrl) {
+      reply = "Live fixtures are not configured on this service yet.";
+    } else {
+      try {
+        const feed = await fetchFixtureFeed(apiUrl, fetchImpl);
+        reply = formatFixtureReply(command, feed);
+      } catch (error) {
+        onError(error);
+        reply = "Live fixtures are temporarily unavailable. Try again shortly.";
+      }
+    }
+  } else {
+    reply = Object.hasOwn(REPLIES, command) ? REPLIES[command] : REPLIES.help;
+  }
+
   await sendMessage(message.chat.id, reply);
   return true;
 }

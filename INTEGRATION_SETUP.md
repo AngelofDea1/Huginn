@@ -10,12 +10,13 @@ Put production values in Render's service settings, not in this file or `render.
 
 ## What exists right now
 
-- `huginn` is the planned Render service for the website. Its live chat and push APIs proxy to the existing WhatsApp service when `HUGINN_API_URL` is configured; this does not enable betting.
-- `huginn-bot` is the existing WhatsApp match-alert service.
-- `huginn-telegram` is declared in `render.yaml`, but only becomes a Render service after the config is pushed, synced, and deployed.
-- The Telegram bot only replies with pilot/status text. Discord, wallet linking, Turnkey signing, betting, settlement, and the chain indexer are not live.
+- `huginn` is the website and API service. It supports signed wallet linking, Redis-backed profiles, devnet market discovery, vault controls, and wallet-confirmed bets.
+- `huginn-bot` is the existing WhatsApp match-alert service. WhatsApp betting and wallet linking are not implemented.
+- `huginn-telegram` and `huginn-discord` support private wallet linking and profile commands. Their `/bet` command opens the website; users confirm transactions in their wallet.
+- The Anchor program has not been deployed or initialized on devnet. The web flow is a prototype and cannot place a real bet until the program, USDC configuration, and markets exist on the selected cluster.
+- Turnkey delegated signing, automated chat betting, settlement operations, and a production market indexer are not implemented.
 
-The `render.yaml` file does not prove that any service is running. Check the [Render Dashboard](https://dashboard.render.com) for services named `huginn` and `huginn-bot`, then check their status and URLs. Do not create duplicates. The current Telegram config is local and has not been pushed.
+The `render.yaml` file does not prove that any service is running. Check the [Render Dashboard](https://dashboard.render.com) for the existing WhatsApp service, then check its status and URL. The current dashboard service may be named `huginnHQ_bot`, while the blueprint calls it `huginn-bot`; do not sync a change that creates a duplicate WhatsApp service.
 
 ## Your full diagram, mapped to the repo
 
@@ -23,25 +24,26 @@ The chat bots are only the entry points. Your diagram also needs a shared backen
 
 | Part in your diagram | Current status | Credential status |
 |---|---|---|
-| Telegram | Status-reply prototype, not connected to markets | Bot token and webhook secret are enough for a status-only pilot. |
-| Discord | Adapter not built | No Discord credentials needed yet. |
-| WhatsApp | Existing match-alert bot, separate from betting | Existing alert-service values are listed below. Betting and the safe session setup are not ready. |
-| Huginn Core | Shared backend, relayer, settlement worker, and chain indexer are not implemented | No Core credentials to enter yet. |
+| Telegram | Private `/link` and `/profile`; `/bet` opens the website | Bot token, webhook secret, fixture API URL, profile API URL, and shared internal token. |
+| Discord | Private `/link` and `/profile`; `/bet` opens the website | Application ID, bot token, public key, fixture API URL, profile API URL, and shared internal token. |
+| WhatsApp | Existing match-alert bot, separate from betting | Alert-service values only. WhatsApp wallet linking and betting are not implemented. |
+| Huginn web | Wallet links, persistent profiles, devnet market reads, and wallet-confirmed transactions | Web origin, session secret, internal token, Upstash Redis, fixture API URL, and optional devnet RPC. |
+| Huginn Core | No separate relayer, settlement worker, or production indexer | Not implemented. Direct wallet signing is used by the web prototype. |
 | TxLINE | Used by the existing WhatsApp alerts, not by the market program | `TXLINE_API_KEY` is only for that existing service today. |
 | football-data.org | Independent final-score source in the target design; not integrated | No key name or value is configured yet. We must implement and verify the provider before asking you to create a key. |
-| Huginn Solana program | Anchor prototype; localnet is the default and no deployment is confirmed | No RPC, deployer, resolver, or relayer credentials are configured. |
-| Wallet and Turnkey | Wallet linking and delegated signing are not implemented | Do not create Turnkey keys yet. Users must never share seed phrases or private keys. |
-| Storage | Upstash is used by the existing WhatsApp service; shared user/chat/market storage is not implemented | Upstash values below apply to `huginn-bot`, not a finished Huginn Core. |
-| Huginn web | Website and live-chat UI; live data and chat proxy to the existing WhatsApp alert service | Set `HUGINN_API_URL` to that service's public URL on the `huginn` Render service. No wallet or market betting is connected. |
+| Huginn Solana program | Anchor prototype; localnet is the default and devnet deployment is not confirmed | Optional devnet RPC URLs. Do not configure a mainnet endpoint. |
+| Wallet linking | One-time signed message links a Telegram or Discord identity to a wallet | No wallet key is needed by Huginn. Users sign in their wallet. |
+| Personalization | Preferences persist in the web profile when linked; local storage is a fallback | Upstash Redis credentials are required by the web service. |
+| Turnkey | Delegated chat signing is not implemented | Do not create Turnkey keys yet. Users must never share seed phrases or private keys. |
 
-### Build order
+### Deployment order
 
-1. Fix and confirm the existing Render service. The current `wcbot 2` error is a stale Root Directory setting on that service.
-2. Deploy the Telegram status prototype if you want to test the bot. This does not enable betting.
-3. Build the shared Core, storage, and data adapters for TxLINE plus the independent final-score source.
-4. Connect the Core to the program on devnet. Add wallet approval, Turnkey signing limits, relayer, simulation, and indexing before any chat bet can work.
-5. Connect Telegram to that tested flow, then add Discord.
-6. Add WhatsApp betting only after its official group support and safe account/session flow are validated. Keep the existing alerts separate.
+1. Keep the existing WhatsApp service settings intact; do not create a duplicate.
+2. Deploy `huginn` and configure the web, Redis, and profile secrets in section 3.
+3. Configure the Telegram and Discord services with the website profile URL and the same internal token.
+4. Register Telegram's webhook and set Discord's Interactions Endpoint URL.
+5. Before testing a bet, separately deploy and initialize the Anchor program on devnet, configure its USDC mint, and create markets. This is not done by the Render deployment.
+6. Keep chat betting wallet-confirmed. Turnkey signing, automated settlement, market resolution, and WhatsApp betting need separate implementation and review.
 
 So, there are more integrations than Telegram and WhatsApp. The variables below are separated by what works now versus what must wait for code.
 
@@ -49,15 +51,16 @@ So, there are more integrations than Telegram and WhatsApp. The variables below 
 
 That is a stale setting on the existing Render service, not a Telegram token problem. Open that service's **Settings > Build & Deploy**, clear **Root Directory** so it uses the repository root, and save. For the WhatsApp Docker service, the Dockerfile path should be `packages/adapters/whatsapp/Dockerfile` and the Docker context should be `.`. The current `render.yaml` already declares those paths.
 
-## 1. Telegram pilot: set these first
+## 1. Telegram read-only pilot
 
-These are the only new credentials needed to test the Telegram status bot.
+These values enable Telegram commands and live fixture lookup. The bot does not submit transactions; `/bet` sends users to the wallet-confirmed website flow.
 
 | Variable | Secret? | What it is | How to get it |
 |---|---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Yes | Lets Huginn call Telegram as your bot | Message [@BotFather](https://t.me/BotFather), send `/newbot`, follow the prompts, and save the token privately. |
 | `TELEGRAM_WEBHOOK_SECRET` | Yes | Lets Huginn reject fake webhook requests | On your Mac, run `openssl rand -hex 32`. Keep the output private. |
-| `TELEGRAM_WEBHOOK_URL` | No | The public address Telegram sends updates to | After deployment, use the Render service URL plus `/telegram/webhook`. Example shape: `https://your-service.onrender.com/telegram/webhook`. |
+| `TELEGRAM_WEBHOOK_URL` | No | Used only by the local webhook-registration command | After deployment, use the Render service URL plus `/telegram/webhook`. It is not required in Render's environment. |
+| `HUGINN_API_URL` | No | Existing live-fixture API base URL | Copy the public HTTPS URL for the existing WhatsApp service. Do not add a path. |
 | `PORT` | No | Local server port | Local example uses `3001`. Render supplies the production port automatically. |
 
 ### Where to enter them
@@ -67,7 +70,7 @@ These are the only new credentials needed to test the Telegram status bot.
 1. Push the config to GitHub and sync the Render Blueprint.
 2. Deploy `huginn-telegram`.
 3. In Render, open **huginn-telegram > Environment > Add Environment Variable**.
-4. Enter `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, with the values you saved. Do not put their values in `render.yaml`.
+4. Enter the Telegram token and webhook secret, plus `HUGINN_API_URL`, `HUGINN_PROFILE_API_URL`, and `HUGINN_INTERNAL_API_TOKEN` as described in section 3. Do not put secret values in `render.yaml`.
 5. After deploy, copy the service's HTTPS URL. Confirm `https://your-service.onrender.com/health` responds.
 
 **Local test on your Mac**
@@ -80,9 +83,61 @@ These are the only new credentials needed to test the Telegram status bot.
    npm run set-webhook --workspace=@huginn/telegram-adapter
    ```
 
-That command registers the webhook with Telegram. Run it only after the deployed HTTPS health check works. `/start` can then test the status bot. It cannot place bets.
+That command registers the webhook with Telegram. Run it only after the deployed HTTPS health check works. `/live` and `/schedule` read fixtures from the existing service; `/markets` previews fixture information. `/link` and `/profile` are private. `/bet` opens the Huginn website, where the user reviews and signs with their own wallet.
 
-## 2. Existing WhatsApp alerts: `huginn-bot` only
+## 2. Discord read-only pilot
+
+The adapter verifies Discord's signed interactions, registers slash commands when it starts, and uses the existing fixture API. It does not need a Discord gateway connection or administrator permissions.
+
+| Variable | Secret? | What it is | Where to get it |
+|---|---|---|---|
+| `DISCORD_APPLICATION_ID` | No | Identifies your Discord application | Developer Portal > **General Information**. |
+| `DISCORD_BOT_TOKEN` | Yes | Lets the adapter register slash commands on startup | Developer Portal > **Bot** > Reset Token. Keep it private. |
+| `DISCORD_PUBLIC_KEY` | No | Verifies that interaction requests came from Discord | Developer Portal > **General Information**. |
+| `HUGINN_API_URL` | No | Existing live-fixture API base URL | Use the same WhatsApp service URL set on the website and Telegram. |
+
+### Set it up
+
+1. Create a Discord application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. Under **General Information**, copy the Application ID and Public Key.
+3. Under **Bot**, create the bot and copy its token. Do not give it Administrator permission.
+4. In the installation settings, enable guild and user installs. Use the `bot` and `applications.commands` scopes when adding it to your test server.
+5. In Render, deploy `huginn-discord` and add the four Discord values above, plus `HUGINN_PROFILE_API_URL` and `HUGINN_INTERNAL_API_TOKEN` from section 3.
+6. In the Discord application settings, set **Interactions Endpoint URL** to `https://your-discord-service.onrender.com/discord/interactions`. Discord verifies the endpoint during setup.
+7. Check `https://your-discord-service.onrender.com/health`, then try `/live`, `/schedule`, and `/markets`.
+
+The bot token is used only to register commands at service startup. `/markets` is a fixture preview, not a live prediction market. `/link` and `/profile` reply privately; `/bet` opens the website for wallet confirmation.
+
+## 3. Huginn web, profiles, and wallet flow
+
+These settings enable persistent profiles and the web wallet flow. They do not deploy the Anchor program or make markets available.
+
+| Variable | Service | What to enter |
+|---|---|---|
+| `HUGINN_WEB_URL` | `huginn` | The website's public HTTPS origin, with no path or trailing route. |
+| `HUGINN_API_URL` | `huginn`, `huginn-telegram`, `huginn-discord` | The existing WhatsApp fixture service's public HTTPS origin. |
+| `HUGINN_SESSION_SECRET` | `huginn` | A new random value of at least 32 characters. Keep it private. |
+| `HUGINN_INTERNAL_API_TOKEN` | `huginn`, `huginn-telegram`, `huginn-discord` | One shared random value, at least 32 characters. Use exactly the same value on all three services. |
+| `UPSTASH_REDIS_REST_URL` | `huginn` | Upstash REST URL. |
+| `UPSTASH_REDIS_REST_TOKEN` | `huginn` | Secret REST token for that Upstash database. |
+| `HUGINN_PROFILE_API_URL` | `huginn-telegram`, `huginn-discord` | The same public website origin entered as `HUGINN_WEB_URL`. |
+| `HUGINN_SOLANA_RPC_URL` | `huginn` | Optional server-side devnet RPC URL. If omitted, the app uses the configured public RPC fallback. |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | `huginn` | Optional browser-side devnet RPC URL. This value is visible in the website bundle; only use an endpoint intended for public client use. |
+
+Generate two different secrets locally, then enter them directly in Render. Do not paste them into chat:
+
+```sh
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+In Render, open each named service's **Environment** settings and add the values. The web profile service needs Redis credentials and the session secret; the existing `huginn-bot` also uses Redis for its own state. You may use the same Upstash database or a separate one. Copy the internal token to the web, Telegram, and Discord services. Set `HUGINN_PROFILE_API_URL` on Telegram and Discord to the web service URL; keep `HUGINN_API_URL` pointed at the existing fixture service. Redeploy after changing variables. If you set `NEXT_PUBLIC_SOLANA_RPC_URL`, rebuild the web service so the browser bundle receives it.
+
+For local development, copy `apps/web/.env.example` to `apps/web/.env.local`. The adapter examples are `packages/adapters/telegram/.env.example` and `packages/adapters/discord/.env.example`. Use different random values from production.
+
+Wallet linking asks the user's wallet to sign a one-time message; Huginn never receives the wallet's private key. Preferences are stored against the linked wallet in Redis. The web bet flow is wallet-confirmed, not automatic. The Solana client defaults to devnet. The program has not been deployed or initialized there, so live betting will remain unavailable until the program, USDC configuration, and markets are separately deployed and verified.
+
+## 4. Existing WhatsApp alerts: existing service only
 
 These values belong under **Render > huginn-bot > Environment**. They support the existing football match-alert service, not WhatsApp betting.
 
@@ -108,19 +163,17 @@ npm exec --workspace=@huginn/whatsapp-adapter -- web-push generate-vapid-keys
 
 `TXLINE_BASE_URL`, `WA_NUMBER`, `PORT`, and `NODE_ENV` are already declared in the Render config. `TXLINE_JWT` is fetched automatically and is not needed. Enter only the values you actually have in **huginn-bot > Environment**. Optional AI and voice keys can be left blank.
 
-### Connect the website to the existing service
+### Connect the website and chat pilots to the existing service
 
-The website's live-chat and push pages use same-origin `/api` requests. On **Render > huginn > Environment**, set `HUGINN_API_URL` to the public HTTPS URL shown for the WhatsApp alert service already running in your dashboard (it may be named `huginnHQ_bot`), without a path (for example, `https://your-service.onrender.com`). Use the existing service URL; do not create a duplicate just to match the YAML name. Save and redeploy `huginn`. This connects the website UI to the existing alert/chat backend; it does not add prediction-market or betting functionality.
+The website's live-chat and push pages use same-origin `/api` requests. The Telegram and Discord adapters also use `/api/live`. Set `HUGINN_API_URL` on **huginn**, **huginn-telegram**, and **huginn-discord** to the public HTTPS URL of the WhatsApp alert service already in your dashboard (it may be named `huginnHQ_bot`), without a path. Use the existing service URL; do not create a duplicate just to match the YAML name. Save and redeploy those services. This connects them to existing fixture/chat data; it does not add prediction-market or betting functionality.
 
-## 3. Do not create these keys yet
+## 5. Do not create these keys yet
 
 They are for integrations that have not been implemented. Creating them now will not connect anything.
 
 | Integration | Future variable names | Where the credentials will come from |
 |---|---|---|
-| Discord | `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` | Create an app in the [Discord Developer Portal](https://discord.com/developers/applications). Application ID and Public Key are under **General Information**; bot token is under **Bot**. |
 | Turnkey chat signer | `TURNKEY_ORGANIZATION_ID`, `TURNKEY_API_PUBLIC_KEY`, `TURNKEY_API_PRIVATE_KEY` | Create a development organization and API key in the [Turnkey dashboard](https://app.turnkey.com) after the signing integration is built. Keep the private key in Render only. |
-| Solana RPC | `SOLANA_RPC_URL` | Create a **devnet** endpoint in the [Helius dashboard](https://dashboard.helius.dev/signup) or another RPC provider after the chain adapter is built. |
 | WhatsApp Cloud API | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` | These names appear in the example file, but the current Baileys adapter does not use them. Do not create them for betting yet. |
 
 Users must never give Huginn a seed phrase or wallet private key. No external prediction-market API key is needed for the current first-party market prototype.
@@ -131,7 +184,7 @@ Users must never give Huginn a seed phrase or wallet private key. No external pr
 - Use Render **Environment** for deployed services and ignored `.env` files only for local testing.
 - Do not put secrets in `render.yaml`, `.env.example`, or frontend code.
 - The Render service names are configuration, not proof of deployment. Confirm them in the Render Dashboard.
-- No new Telegram bot is connected, no Telegram webhook is registered, and no transaction or deployment was performed as part of this setup.
+- This work did not register a Telegram webhook, configure a Discord application, send a transaction, or deploy the program.
 
 ## Official setup links
 

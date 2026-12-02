@@ -1,24 +1,25 @@
 # Huginn
 
-Huginn is prototyping a Solana football prediction market for group chats, with one pari-mutuel pool per match shared across rooms. Wallet linking and chat betting are not live.
+Huginn is building a Solana football prediction-market experience for chat communities. Users can link Telegram or Discord identities to a wallet, save preferences, browse available devnet markets, and confirm a bet with their own wallet.
 
 ## Status
 
-The existing WhatsApp match-alert bot is the starting product. The Anchor program and new web experience are prototypes, not production betting services. The web preview does not connect wallets, chats, score feeds, or submit transactions. Do not deposit real funds or deploy to mainnet.
+The existing WhatsApp match-alert bot remains separate. Telegram and Discord support private wallet linking, profile access, and links to the web betting flow. The web app supports owner-signed devnet transactions, but the Anchor program has not been deployed or initialized on devnet, so there are no live markets to bet on. Chat bets require a wallet confirmation on the website; automatic or delegated chat signing is not implemented.
 
 The program is unaudited. Result handling uses a trusted resolver with public evidence. It does not verify TxLINE's Merkle proof on-chain.
 
 ## Workspace
 
 - `programs/huginn` — Anchor prototype for USDC vaults, match pools, limited chat keys, resolution, claims, and refunds.
-- `packages/core` — pool rules and payout math.
+- `packages/core` — pool rules, payout math, and validated fixture formatting.
 - `packages/adapters/whatsapp` — existing WhatsApp match-alert bot and its retained static website.
-- `packages/adapters/telegram` — authenticated Telegram webhook transport. Wallet linking and betting are disabled.
-- `apps/web` — Next.js preview for matches, wallet setup, chat rollout, leaderboards, and result evidence.
+- `packages/adapters/telegram` — authenticated Telegram webhook with private `/link` and `/profile` commands and a `/bet` link to the web market flow.
+- `packages/adapters/discord` — signed Discord interactions with `/link`, `/profile`, and `/bet` commands. Profile responses are private.
+- `apps/web` — Next.js wallet linking, persistent profile preferences, devnet market discovery, and wallet-confirmed betting prototype.
 
-Telegram is the first planned betting adapter, followed by Discord. The Telegram package currently supports only pilot/status replies; it is not connected to the market program. Discord and WhatsApp betting remain unimplemented. Existing WhatsApp match alerts remain separate from the new betting flow.
+Telegram and Discord use the existing WhatsApp service for fixture data and the Huginn web service for profiles. Discord commands register when the adapter starts. Market reads and transactions use devnet; betting is unavailable until a compatible program and markets are deployed and configured there. WhatsApp betting and Turnkey-managed delegated signing are not implemented.
 
-The planned delegated signer is Turnkey-managed per user. The user's wallet remains in control of withdrawals and must authorize the chat key and its on-chain limits. Turnkey is selected but not configured; no wallet-linking or betting transactions are enabled.
+Wallet linking uses a one-time message signature, not a transaction. Persistent profiles require Upstash Redis. Never share a seed phrase or private key. The program is unaudited; do not use real funds or deploy to mainnet.
 
 ## Development
 
@@ -35,7 +36,7 @@ Configure platform credentials only in deployment-managed secret storage. Never 
 npm run set-webhook --workspace @huginn/telegram-adapter
 ```
 
-The command requires `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_WEBHOOK_URL` in the environment. It was not run as part of this work.
+The command requires `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_WEBHOOK_URL` in the environment. It was not run as part of this work. Discord credentials and its endpoint URL must also be configured in the Discord Developer Portal before its pilot can receive commands.
 
 See [INTEGRATION_SETUP.md](./INTEGRATION_SETUP.md) for the exact credential checklist, where to get each value, and which integrations are not ready for credentials yet.
 

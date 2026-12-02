@@ -267,6 +267,16 @@ pub mod huginn {
         );
         let owner = ctx.accounts.user_vault.owner;
         let is_owner = ctx.accounts.actor.key() == owner;
+        require!(
+            is_authorized_bet_payer(
+                ctx.accounts.actor.key(),
+                owner,
+                ctx.accounts.payer.key(),
+                ctx.accounts.user_vault.chat_key,
+                ctx.accounts.config.relayer,
+            ),
+            HuginnError::Unauthorized
+        );
         if !is_owner {
             require!(
                 ctx.accounts.user_vault.chat_key_enabled
@@ -743,13 +753,11 @@ pub struct InitializeConfig<'info> {
 pub struct InitializeUserVault<'info> {
     #[account(mut)]
     pub owner: Signer<'info>,
-    #[account(mut, address = config.relayer)]
-    pub relayer: Signer<'info>,
     #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
     #[account(
         init,
-        payer = relayer,
+        payer = owner,
         seeds = [b"user_vault", owner.key().as_ref()],
         bump,
         space = 8 + UserVault::INIT_SPACE
@@ -757,7 +765,7 @@ pub struct InitializeUserVault<'info> {
     pub user_vault: Account<'info, UserVault>,
     #[account(
         init,
-        payer = relayer,
+        payer = owner,
         associated_token::mint = usdc_mint,
         associated_token::authority = user_vault
     )]
@@ -873,8 +881,8 @@ pub struct SetChatKey<'info> {
 pub struct PlaceBet<'info> {
     #[account(mut)]
     pub actor: Signer<'info>,
-    #[account(mut, address = config.relayer)]
-    pub relayer: Signer<'info>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
     #[account(mut, seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, Config>,
     #[account(
@@ -904,7 +912,7 @@ pub struct PlaceBet<'info> {
     pub market_token_account: Account<'info, TokenAccount>,
     #[account(
         init_if_needed,
-        payer = relayer,
+        payer = payer,
         seeds = [b"position", market.key().as_ref(), user_vault.owner.as_ref()],
         bump,
         space = 8 + Position::INIT_SPACE
@@ -1235,6 +1243,16 @@ fn position_total(stakes: &[u64; 3]) -> Result<u64> {
     total_pool(stakes)
 }
 
+fn is_authorized_bet_payer(
+    actor: Pubkey,
+    owner: Pubkey,
+    payer: Pubkey,
+    chat_key: Pubkey,
+    relayer: Pubkey,
+) -> bool {
+    (actor == owner && payer == owner) || (actor == chat_key && payer == relayer)
+}
+
 fn calculate_payout(
     stake: u64,
     winning_stake: u64,
@@ -1396,5 +1414,19 @@ mod tests {
         assert!(calculate_payout(11, 10, 100, 100).is_err());
         assert!(calculate_payout(1, 10, 9, 100).is_err());
         assert!(calculate_payout(1, 10, 100, 1_001).is_err());
+    }
+
+    #[test]
+    fn bet_payer_must_match_owner_or_authorized_chat_relayer() {
+        let owner = Pubkey::new_unique();
+        let chat_key = Pubkey::new_unique();
+        let relayer = Pubkey::new_unique();
+        let stranger = Pubkey::new_unique();
+
+        assert!(is_authorized_bet_payer(owner, owner, owner, chat_key, relayer));
+        assert!(!is_authorized_bet_payer(owner, owner, relayer, chat_key, relayer));
+        assert!(is_authorized_bet_payer(chat_key, owner, relayer, chat_key, relayer));
+        assert!(!is_authorized_bet_payer(chat_key, owner, owner, chat_key, relayer));
+        assert!(!is_authorized_bet_payer(stranger, owner, relayer, chat_key, relayer));
     }
 }

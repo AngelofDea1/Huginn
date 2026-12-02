@@ -66,6 +66,9 @@ async function readUpdate(request) {
 export function createTelegramServer({
   botToken,
   webhookSecret,
+  apiUrl = process.env.HUGINN_API_URL,
+  profileApiUrl = process.env.HUGINN_PROFILE_API_URL,
+  internalToken = process.env.HUGINN_INTERNAL_API_TOKEN,
   fetchImpl = fetch,
   logger = console,
 }) {
@@ -98,8 +101,16 @@ export function createTelegramServer({
 
     try {
       const update = await readUpdate(request);
-      await handleTelegramUpdate(update, (chatId, text) =>
-        sendTelegramMessage(botToken, chatId, text, fetchImpl),
+      await handleTelegramUpdate(
+        update,
+        (chatId, text) => sendTelegramMessage(botToken, chatId, text, fetchImpl),
+        {
+          apiUrl,
+          profileApiUrl,
+          internalToken,
+          fetchImpl,
+          onError: (error) => logger.error("Telegram command failed:", error?.name ?? "Error"),
+        },
       );
       return jsonResponse(response, 200, { ok: true });
     } catch (error) {

@@ -52,6 +52,20 @@ services:
         value: 24.14.0
       - key: HUGINN_API_URL
         sync: false
+      - key: HUGINN_WEB_URL
+        sync: false
+      - key: HUGINN_SESSION_SECRET
+        sync: false
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: HUGINN_SOLANA_RPC_URL
+        sync: false
+      - key: NEXT_PUBLIC_SOLANA_RPC_URL
+        sync: false
 
   - type: web
     name: huginn-telegram
@@ -68,5 +82,36 @@ services:
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_PROFILE_API_URL
+        sync: false
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+
+  - type: web
+    name: huginn-discord
+    runtime: node
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/discord-adapter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: DISCORD_APPLICATION_ID
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_PROFILE_API_URL
+        sync: false
+      - key: HUGINN_INTERNAL_API_TOKEN
         sync: false
 

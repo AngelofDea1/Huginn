@@ -1,0 +1,15 @@
+{
+  "name": "@huginn/discord-adapter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/*.test.js",
+    "register-commands": "node scripts/register-commands.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0"
+  }
+}
