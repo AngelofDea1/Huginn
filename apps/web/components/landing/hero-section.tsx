@@ -3,7 +3,11 @@ import { ArrowRight } from "lucide-react";
 
 export function HeroSection() {
   return (
-    <section className="flex min-h-[76vh] flex-col justify-center px-6 pb-20 pt-36 text-center lg:px-8">
+    <section className="relative flex min-h-[78vh] flex-col justify-center overflow-hidden px-6 pb-20 pt-36 text-center lg:px-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_60%)]"
+      />
       <div className="mx-auto max-w-4xl">
         <h1 className="text-balance font-heading text-5xl leading-tight tracking-tight text-foreground sm:text-6xl lg:text-7xl">
           Predict and follow live markets in your chat.
