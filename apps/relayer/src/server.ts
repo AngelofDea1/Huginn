@@ -1,5 +1,29 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import {
+  address,
+  appendTransactionMessageInstructions,
+  createKeyPairSignerFromBytes,
+  createSolanaRpc,
+  createSolanaRpcSubscriptions,
+  createTransactionMessage,
+  getSignatureFromTransaction,
+  pipe,
+  sendAndConfirmTransactionFactory,
+  setTransactionMessageFeePayerSigner,
+  setTransactionMessageLifetimeUsingBlockhash,
+  signTransactionMessageWithSigners,
+} from '@solana/kit';
+import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
+import {
+  findMarketPda,
+  findOperatorPda,
+  findUserVaultPda,
+  getPlaceBetInstructionAsync,
+} from '@huginn/chain-client';
+import { Redis } from '@upstash/redis';
+import { decryptChatKey } from '../../packages/core/src/chatKeyCrypto.ts';
 
 export interface RelayerBetRequest {
   userId: string;
@@ -60,8 +84,81 @@ export function createRelayerServer(options: RelayerOptions = {}) {
 
   const submitBet =
     options.submitBet ??
-    (async () => {
-      throw new Error('Relayer RPC submission not configured');
+    (async (bet: RelayerBetRequest) => {
+      const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+      const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
+      const usdcMint = address(
+        process.env.HUGINN_USDC_MINT || 'GfiYqgfx9F6Z4Vxy1jJqTAXitnnMRjT6p2Ku9n85wqSZ'
+      );
+      const relayerKeypairRaw = process.env.RELAYER_KEYPAIR;
+      const chatKeySecret = process.env.CHAT_KEY_SECRET;
+      const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+      const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+      if (!relayerKeypairRaw || !chatKeySecret || !redisUrl || !redisToken) {
+        throw new Error('Relayer RPC submission not configured');
+      }
+
+      const secretBytes = relayerKeypairRaw.trim().startsWith('[')
+        ? JSON.parse(relayerKeypairRaw)
+        : JSON.parse(fs.readFileSync(relayerKeypairRaw, 'utf8'));
+      const payer = await createKeyPairSignerFromBytes(Uint8Array.from(secretBytes));
+
+      const redis = new Redis({ url: redisUrl, token: redisToken });
+      const encryptedChatKey = await redis.get<string>(`huginn:chat_key:${bet.wallet}`);
+      if (!encryptedChatKey) {
+        throw new Error('KeyExpired');
+      }
+      const chatKeyBytes = JSON.parse(decryptChatKey(encryptedChatKey, chatKeySecret));
+      const actor = await createKeyPairSignerFromBytes(Uint8Array.from(chatKeyBytes));
+
+      const [operator] = await findOperatorPda({ operatorId: BigInt(1) });
+      const [market] = await findMarketPda({ operator, marketId: BigInt(bet.marketId) });
+      const owner = address(bet.wallet);
+      const [userVault] = await findUserVaultPda({ owner });
+      const [userVaultTokenAccount] = await findAssociatedTokenPda({
+        mint: usdcMint,
+        owner: userVault,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      });
+      const [marketTokenAccount] = await findAssociatedTokenPda({
+        mint: usdcMint,
+        owner: market,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      });
+
+      const outcomeIndex = bet.outcome === 'HOME' ? 0 : bet.outcome === 'DRAW' ? 1 : 2;
+      const amountBaseUnits = BigInt(Math.round(bet.amount * 1_000_000));
+
+      const ix = await getPlaceBetInstructionAsync({
+        actor,
+        payer,
+        market,
+        userVault,
+        userVaultTokenAccount,
+        marketTokenAccount,
+        usdcMint,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+        marketId: BigInt(bet.marketId),
+        outcome: outcomeIndex,
+        amount: amountBaseUnits,
+      });
+
+      const rpc = createSolanaRpc(rpcUrl);
+      const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+      const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+      const tx = pipe(
+        createTransactionMessage({ version: 0 }),
+        (m) => setTransactionMessageFeePayerSigner(payer, m),
+        (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+        (m) => appendTransactionMessageInstructions([ix], m)
+      );
+      const signed = await signTransactionMessageWithSigners(tx);
+      const signature = getSignatureFromTransaction(signed);
+      await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, {
+        commitment: 'confirmed',
+      });
+      return { signature: String(signature) };
     });
 
   return http.createServer(async (req, res) => {
