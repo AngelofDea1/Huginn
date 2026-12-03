@@ -246,7 +246,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1]?.endsWith('server.ts')) {
   const port = Number(process.env.PORT || 3001);
   const server = createRelayerServer();
   server.listen(port, '0.0.0.0', () => {
