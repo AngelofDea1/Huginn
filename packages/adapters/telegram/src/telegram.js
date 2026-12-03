@@ -92,8 +92,8 @@ export async function handleTelegramUpdate(
           const walletSummary =
             typeof wallet === "string" ? `${wallet.slice(0, 5)}…${wallet.slice(-5)}` : "linked";
           const style = profile.preferences?.responseStyle;
-          const setupUrl = new URL("/setup", profileApiUrl).toString();
-          reply = `Wallet: ${walletSummary}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${setupUrl}`;
+          const accountUrl = new URL("/account", profileApiUrl).toString();
+          reply = `Wallet: ${walletSummary}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${accountUrl}`;
         }
       } catch (error) {
         onError(error);
@@ -101,7 +101,44 @@ export async function handleTelegramUpdate(
       }
     }
   } else if (command === "bet") {
-    if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
+    const parts = message.text.trim().split(/\s+/);
+    const relayerUrl = process.env.RELAYER_URL;
+    if (parts.length === 4 && relayerUrl && internalToken && isChatId(message.from?.id)) {
+      const [, marketId, pickRaw, amountRaw] = parts;
+      const outcome = pickRaw.toUpperCase();
+      const amount = Number(amountRaw);
+      if (!["HOME", "DRAW", "AWAY"].includes(outcome) || !Number.isFinite(amount) || amount < 1) {
+        reply = "Usage: /bet <marketId> <home|draw|away> <amount> (minimum 1 USDC).";
+      } else {
+        try {
+          const res = await fetchImpl(new URL("/bets", relayerUrl).toString(), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              authorization: `Bearer ${internalToken}`,
+            },
+            body: JSON.stringify({
+              userId: String(message.from.id),
+              platform: "telegram",
+              marketId,
+              outcome,
+              amount,
+              kickoffAt: Math.floor(Date.now() / 1000) + 3600,
+              idempotencyKey: `tg:${message.chat.id}:${message.message_id ?? Date.now()}`,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            reply = data.error || "Bet could not be placed.";
+          } else {
+            reply = `Bet placed: ${amount} USDC on ${outcome} (Market ${marketId}).\nExplorer: https://explorer.solana.com/tx/${data.signature}?cluster=devnet`;
+          }
+        } catch (error) {
+          onError(error);
+          reply = "Relayer is temporarily unavailable. Try again shortly.";
+        }
+      }
+    } else if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
       reply = "Open the Huginn website to view markets and connect your wallet.";
     } else {
       try {
