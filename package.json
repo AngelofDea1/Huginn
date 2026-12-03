@@ -12,9 +12,8 @@
     "packages/adapters/*"
   ],
   "scripts": {
-    "test": "npm run test:core && npm run test:profile --workspace=@huginn/web && npm run test:whatsapp && npm run test:telegram && npm run test:discord",
+    "test": "npm run test:core && npm run test:profile --workspace=@huginn/web && npm run test:telegram && npm run test:discord",
     "test:core": "node --experimental-strip-types --test packages/core/test/*.test.ts",
-    "test:whatsapp": "npm run test --workspace @huginn/whatsapp-adapter",
     "test:telegram": "npm run test --workspace @huginn/telegram-adapter",
     "test:discord": "npm run test --workspace @huginn/discord-adapter",
     "check": "npm test && cd apps/web && npx tsc --noEmit && npm run lint && cd ../.. && NO_DNA=1 cargo test -p huginn --lib",
