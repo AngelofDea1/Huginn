@@ -18,7 +18,7 @@ export function FooterSection() {
             </span>
           </div>
           <p className="m-0 text-[15px] leading-relaxed text-muted-foreground">
-            Prediction markets inside Telegram and Discord, on Solana. Runs on devnet with test USDC.
+            Live prediction markets and match intelligence inside Telegram and Discord, settled on Solana Devnet.
           </p>
         </div>
 
@@ -28,18 +28,15 @@ export function FooterSection() {
             <Link href="/markets" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
               Markets
             </Link>
-            <Link href="/playground" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
-              Playground
-            </Link>
-            <Link href="/start" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
-              Get started
+            <Link href="/account" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
+              Profile & Vault
             </Link>
           </div>
 
           <div className="flex min-w-[140px] flex-col gap-1.5">
-            <div className="mb-1.5 text-[15px] font-semibold text-foreground">Build</div>
+            <div className="mb-1.5 text-[15px] font-semibold text-foreground">Integrate</div>
             <Link href="/for-markets" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
-              For markets
+              For Markets
             </Link>
             <Link href="/docs" className="inline-flex min-h-8 items-center text-[15px] text-muted-foreground no-underline hover:text-foreground">
               Docs
@@ -62,7 +59,7 @@ export function FooterSection() {
       </div>
 
       <div className="mx-auto max-w-[1120px] px-6 pb-10 text-sm text-muted-foreground">
-        2026 Huginn. Unaudited software. Devnet only.
+        2026 Huginn · Solana Devnet · Test USDC only
       </div>
     </footer>
   );
