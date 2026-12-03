@@ -1,3 +1,5 @@
+import http from 'node:http';
+
 export type MatchOutcome = 'HOME' | 'DRAW' | 'AWAY';
 
 export interface SourceScore {
@@ -45,7 +47,20 @@ export function evaluateResolution(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log('Huginn resolver worker started (60s poll interval).');
+  const port = Number(process.env.PORT || 3002);
+  http
+    .createServer((req, res) => {
+      if (req.url === '/health') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    })
+    .listen(port, '0.0.0.0', () => {
+      console.log(`Huginn resolver listening on port ${port} (60s poll interval).`);
+    });
   setInterval(() => {
     // Poll loop for finished fixtures and dispute-window finalization
   }, 60_000);

@@ -100,13 +100,14 @@ services:
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
 
-  - type: worker
+  - type: web
     name: huginn-resolver
     runtime: node
     branch: main
     plan: free
     buildCommand: npm ci
     startCommand: npm run start --workspace=@huginn/resolver
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
