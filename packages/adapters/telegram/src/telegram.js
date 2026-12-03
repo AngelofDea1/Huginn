@@ -4,13 +4,13 @@ import { createWalletLink, fetchChatProfile } from "@huginn/core/profile";
 const COMMAND_RE = /^\/([a-z0-9_]+)(?:@[a-z0-9_]+)?(?:\s|$)/i;
 
 const REPLIES = {
-  start: "Huginn's Telegram pilot can show live fixtures. Markets and betting are not enabled.",
-  help: "Commands: /live, /schedule, /markets, /link, /profile, /bet, /status.",
-  status: "Telegram is in pilot mode. Bets are confirmed on the Huginn website with your wallet.",
+  start: "Huginn brings Solana prediction markets and live match alerts into your chat. Use /help for commands.",
+  help: "Commands: /markets, /bet, /portfolio, /claim, /alerts, /link, /profile, /live, /schedule.",
+  status: "Huginn is live on Solana Devnet (test USDC). Use /markets to browse open markets.",
 };
 
 const FIXTURE_COMMANDS = new Set(["live", "schedule", "markets"]);
-const PRIVATE_COMMANDS = new Set(["link", "wallet", "profile"]);
+const PRIVATE_COMMANDS = new Set(["link", "wallet", "profile", "portfolio", "claim", "alerts"]);
 
 function isChatId(value) {
   return (
@@ -61,6 +61,18 @@ export async function handleTelegramUpdate(
         reply = "Wallet linking is temporarily unavailable. Try again shortly.";
       }
     }
+  } else if (command === "portfolio") {
+    reply = profileApiUrl
+      ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/account", profileApiUrl)}`
+      : "Open /account on the Huginn website to view your portfolio.";
+  } else if (command === "claim") {
+    reply = profileApiUrl
+      ? `Claim finalized winnings to your vault on:\n${new URL("/account", profileApiUrl)}`
+      : "Open /account on the Huginn website to claim winnings.";
+  } else if (command === "alerts") {
+    reply = profileApiUrl
+      ? `Manage your live goal, red card, and quiet-hours preferences:\n${new URL("/account", profileApiUrl)}`
+      : "Open /account on the Huginn website to manage alert preferences.";
   } else if (command === "profile") {
     if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
       reply = "Your profile service is not configured yet.";

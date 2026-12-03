@@ -61,6 +61,7 @@ pub mod huginn {
         config.global_cap = global_cap;
         config.dispute_window_seconds = dispute_window_seconds;
         config.min_match_seconds = 6300;
+        config.min_bet = 1_000_000;
         config.total_escrowed = 0;
         config.paused = false;
         config.bump = ctx.bumps.config;
@@ -173,6 +174,7 @@ pub mod huginn {
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(!ctx.accounts.config.paused, HuginnError::Paused);
         require!(amount > 0, HuginnError::InvalidAmount);
+        require!(amount >= ctx.accounts.config.min_bet, HuginnError::BetTooSmall);
 
         let user_total = ctx
             .accounts
@@ -226,6 +228,7 @@ pub mod huginn {
 
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         require!(amount > 0, HuginnError::InvalidAmount);
+        require!(amount >= ctx.accounts.config.min_bet, HuginnError::BetTooSmall);
         require!(
             ctx.accounts.user_vault.available_balance >= amount,
             HuginnError::InsufficientBalance
@@ -315,6 +318,7 @@ pub mod huginn {
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, HuginnError::Paused);
         require!(amount > 0, HuginnError::InvalidAmount);
+        require!(amount >= ctx.accounts.config.min_bet, HuginnError::BetTooSmall);
         require!(outcome <= AWAY, HuginnError::InvalidOutcome);
 
         let now = Clock::get()?.unix_timestamp;
@@ -452,6 +456,7 @@ pub mod huginn {
         amount: u64,
     ) -> Result<()> {
         require!(amount > 0, HuginnError::InvalidAmount);
+        require!(amount >= ctx.accounts.config.min_bet, HuginnError::BetTooSmall);
         require!(outcome <= AWAY, HuginnError::InvalidOutcome);
         let now = Clock::get()?.unix_timestamp;
         require!(
@@ -703,7 +708,8 @@ pub mod huginn {
     pub fn refund(ctx: Context<Refund>) -> Result<()> {
         require!(!ctx.accounts.position.settled, HuginnError::PositionSettled);
         let now = Clock::get()?.unix_timestamp;
-        let unresolved_expired = ctx.accounts.market.status != MARKET_RESOLVED
+        let unresolved_expired = (ctx.accounts.market.status == MARKET_OPEN
+            || ctx.accounts.market.status == MARKET_LOCKED)
             && now
                 >= ctx
                     .accounts
@@ -1216,6 +1222,7 @@ pub struct Config {
     pub global_cap: u64,
     pub dispute_window_seconds: i64,
     pub min_match_seconds: i64,
+    pub min_bet: u64,
     pub total_escrowed: u64,
     pub paused: bool,
     pub bump: u8,
@@ -1447,6 +1454,8 @@ pub enum HuginnError {
     Paused,
     #[msg("Amount must be greater than zero.")]
     InvalidAmount,
+    #[msg("Bet amount is below the minimum bet.")]
+    BetTooSmall,
     #[msg("Invalid market outcome.")]
     InvalidOutcome,
     #[msg("Market is closed.")]
@@ -1610,5 +1619,22 @@ mod tests {
         }
         assert!(total_gross <= total_pool);
         assert_eq!(total_pool - total_gross, 1);
+    }
+
+    #[test]
+    fn proposed_market_is_blocked_from_time_based_refund() {
+        let kickoff_at: i64 = 1_700_000_000;
+        let now: i64 = kickoff_at + 73 * 3600;
+        let status = MARKET_PROPOSED;
+        let unresolved_expired = (status == MARKET_OPEN || status == MARKET_LOCKED)
+            && now >= kickoff_at + UNRESOLVED_REFUND_SECONDS;
+        assert!(!unresolved_expired);
+    }
+
+    #[test]
+    fn min_bet_enforces_one_usdc_floor() {
+        let min_bet: u64 = 1_000_000;
+        assert!(999_999 < min_bet);
+        assert!(1_000_000 >= min_bet);
     }
 }

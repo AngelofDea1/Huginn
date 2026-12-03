@@ -19,72 +19,75 @@ import { HUGINN_PROGRAM_ADDRESS } from "../programs";
 export const HUGINN_ERROR__PAUSED = 0x1770; // 6000
 /** InvalidAmount: Amount must be greater than zero. */
 export const HUGINN_ERROR__INVALID_AMOUNT = 0x1771; // 6001
+/** BetTooSmall: Bet amount is below the minimum bet. */
+export const HUGINN_ERROR__BET_TOO_SMALL = 0x1772; // 6002
 /** InvalidOutcome: Invalid market outcome. */
-export const HUGINN_ERROR__INVALID_OUTCOME = 0x1772; // 6002
+export const HUGINN_ERROR__INVALID_OUTCOME = 0x1773; // 6003
 /** MarketClosed: Market is closed. */
-export const HUGINN_ERROR__MARKET_CLOSED = 0x1773; // 6003
+export const HUGINN_ERROR__MARKET_CLOSED = 0x1774; // 6004
 /** MarketCapExceeded: The market cap would be exceeded. */
-export const HUGINN_ERROR__MARKET_CAP_EXCEEDED = 0x1774; // 6004
+export const HUGINN_ERROR__MARKET_CAP_EXCEEDED = 0x1775; // 6005
 /** UserCapExceeded: The user cap would be exceeded. */
-export const HUGINN_ERROR__USER_CAP_EXCEEDED = 0x1775; // 6005
+export const HUGINN_ERROR__USER_CAP_EXCEEDED = 0x1776; // 6006
 /** GlobalCapExceeded: The global cap would be exceeded. */
-export const HUGINN_ERROR__GLOBAL_CAP_EXCEEDED = 0x1776; // 6006
+export const HUGINN_ERROR__GLOBAL_CAP_EXCEEDED = 0x1777; // 6007
 /** GlobalCapBelowEscrow: Global cap cannot be lower than funds currently escrowed. */
-export const HUGINN_ERROR__GLOBAL_CAP_BELOW_ESCROW = 0x1777; // 6007
+export const HUGINN_ERROR__GLOBAL_CAP_BELOW_ESCROW = 0x1778; // 6008
 /** InsufficientBalance: Insufficient available balance. */
-export const HUGINN_ERROR__INSUFFICIENT_BALANCE = 0x1778; // 6008
+export const HUGINN_ERROR__INSUFFICIENT_BALANCE = 0x1779; // 6009
 /** InsufficientPosition: Insufficient position stake. */
-export const HUGINN_ERROR__INSUFFICIENT_POSITION = 0x1779; // 6009
+export const HUGINN_ERROR__INSUFFICIENT_POSITION = 0x177a; // 6010
 /** InvalidChatKey: Invalid or expired chat key. */
-export const HUGINN_ERROR__INVALID_CHAT_KEY = 0x177a; // 6010
+export const HUGINN_ERROR__INVALID_CHAT_KEY = 0x177b; // 6011
 /** InvalidAuthority: Authority pubkeys must be configured. */
-export const HUGINN_ERROR__INVALID_AUTHORITY = 0x177b; // 6011
+export const HUGINN_ERROR__INVALID_AUTHORITY = 0x177c; // 6012
 /** Unauthorized: Chat key is not authorized. */
-export const HUGINN_ERROR__UNAUTHORIZED = 0x177c; // 6012
+export const HUGINN_ERROR__UNAUTHORIZED = 0x177d; // 6013
 /** ChatKeyExpired: Chat key has expired. */
-export const HUGINN_ERROR__CHAT_KEY_EXPIRED = 0x177d; // 6013
+export const HUGINN_ERROR__CHAT_KEY_EXPIRED = 0x177e; // 6014
 /** PerBetCapExceeded: Bet exceeds the per-bet cap. */
-export const HUGINN_ERROR__PER_BET_CAP_EXCEEDED = 0x177e; // 6014
+export const HUGINN_ERROR__PER_BET_CAP_EXCEEDED = 0x177f; // 6015
 /** DailyCapExceeded: Bet exceeds the daily cap. */
-export const HUGINN_ERROR__DAILY_CAP_EXCEEDED = 0x177f; // 6015
+export const HUGINN_ERROR__DAILY_CAP_EXCEEDED = 0x1780; // 6016
 /** InvalidChatLimits: Invalid chat key limits. */
-export const HUGINN_ERROR__INVALID_CHAT_LIMITS = 0x1780; // 6016
+export const HUGINN_ERROR__INVALID_CHAT_LIMITS = 0x1781; // 6017
 /** InvalidChatExpiry: Invalid chat key expiry. */
-export const HUGINN_ERROR__INVALID_CHAT_EXPIRY = 0x1781; // 6017
+export const HUGINN_ERROR__INVALID_CHAT_EXPIRY = 0x1782; // 6018
 /** FeeTooHigh: Fee exceeds the hard maximum. */
-export const HUGINN_ERROR__FEE_TOO_HIGH = 0x1782; // 6018
+export const HUGINN_ERROR__FEE_TOO_HIGH = 0x1783; // 6019
 /** InvalidCap: Invalid risk cap. */
-export const HUGINN_ERROR__INVALID_CAP = 0x1783; // 6019
+export const HUGINN_ERROR__INVALID_CAP = 0x1784; // 6020
 /** InvalidDisputeWindow: Invalid dispute window. */
-export const HUGINN_ERROR__INVALID_DISPUTE_WINDOW = 0x1784; // 6020
+export const HUGINN_ERROR__INVALID_DISPUTE_WINDOW = 0x1785; // 6021
 /** InvalidFixture: Invalid fixture ID. */
-export const HUGINN_ERROR__INVALID_FIXTURE = 0x1785; // 6021
+export const HUGINN_ERROR__INVALID_FIXTURE = 0x1786; // 6022
 /** InvalidKickoff: Kickoff must be in the future. */
-export const HUGINN_ERROR__INVALID_KICKOFF = 0x1786; // 6022
+export const HUGINN_ERROR__INVALID_KICKOFF = 0x1787; // 6023
 /** InvalidMarketStatus: Market is not in the expected state. */
-export const HUGINN_ERROR__INVALID_MARKET_STATUS = 0x1787; // 6023
+export const HUGINN_ERROR__INVALID_MARKET_STATUS = 0x1788; // 6024
 /** TooEarly: The action is too early. */
-export const HUGINN_ERROR__TOO_EARLY = 0x1788; // 6024
+export const HUGINN_ERROR__TOO_EARLY = 0x1789; // 6025
 /** DisputeWindowOpen: The dispute window is still open. */
-export const HUGINN_ERROR__DISPUTE_WINDOW_OPEN = 0x1789; // 6025
+export const HUGINN_ERROR__DISPUTE_WINDOW_OPEN = 0x178a; // 6026
 /** DisputeWindowClosed: The dispute window has closed. */
-export const HUGINN_ERROR__DISPUTE_WINDOW_CLOSED = 0x178a; // 6026
+export const HUGINN_ERROR__DISPUTE_WINDOW_CLOSED = 0x178b; // 6027
 /** MarketNotResolved: Market has not been resolved. */
-export const HUGINN_ERROR__MARKET_NOT_RESOLVED = 0x178b; // 6027
+export const HUGINN_ERROR__MARKET_NOT_RESOLVED = 0x178c; // 6028
 /** RefundUnavailable: Refund is unavailable. */
-export const HUGINN_ERROR__REFUND_UNAVAILABLE = 0x178c; // 6028
+export const HUGINN_ERROR__REFUND_UNAVAILABLE = 0x178d; // 6029
 /** NoPosition: Position has no stake. */
-export const HUGINN_ERROR__NO_POSITION = 0x178d; // 6029
+export const HUGINN_ERROR__NO_POSITION = 0x178e; // 6030
 /** PositionSettled: Position is already settled. */
-export const HUGINN_ERROR__POSITION_SETTLED = 0x178e; // 6030
+export const HUGINN_ERROR__POSITION_SETTLED = 0x178f; // 6031
 /** InvalidPosition: Position does not match the owner and market. */
-export const HUGINN_ERROR__INVALID_POSITION = 0x178f; // 6031
+export const HUGINN_ERROR__INVALID_POSITION = 0x1790; // 6032
 /** InvalidPayout: Payout amounts are invalid. */
-export const HUGINN_ERROR__INVALID_PAYOUT = 0x1790; // 6032
+export const HUGINN_ERROR__INVALID_PAYOUT = 0x1791; // 6033
 /** MathOverflow: Arithmetic overflow or underflow. */
-export const HUGINN_ERROR__MATH_OVERFLOW = 0x1791; // 6033
+export const HUGINN_ERROR__MATH_OVERFLOW = 0x1792; // 6034
 
 export type HuginnError =
+  | typeof HUGINN_ERROR__BET_TOO_SMALL
   | typeof HUGINN_ERROR__CHAT_KEY_EXPIRED
   | typeof HUGINN_ERROR__DAILY_CAP_EXCEEDED
   | typeof HUGINN_ERROR__DISPUTE_WINDOW_CLOSED
@@ -123,6 +126,7 @@ export type HuginnError =
 let huginnErrorMessages: Record<HuginnError, string> | undefined;
 if (process.env["NODE_ENV"] !== "production") {
   huginnErrorMessages = {
+    [HUGINN_ERROR__BET_TOO_SMALL]: `Bet amount is below the minimum bet.`,
     [HUGINN_ERROR__CHAT_KEY_EXPIRED]: `Chat key has expired.`,
     [HUGINN_ERROR__DAILY_CAP_EXCEEDED]: `Bet exceeds the daily cap.`,
     [HUGINN_ERROR__DISPUTE_WINDOW_CLOSED]: `The dispute window has closed.`,

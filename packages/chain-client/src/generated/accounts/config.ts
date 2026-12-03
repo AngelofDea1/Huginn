@@ -70,6 +70,7 @@ export type Config = {
   globalCap: bigint;
   disputeWindowSeconds: bigint;
   minMatchSeconds: bigint;
+  minBet: bigint;
   totalEscrowed: bigint;
   paused: boolean;
   bump: number;
@@ -87,6 +88,7 @@ export type ConfigArgs = {
   globalCap: number | bigint;
   disputeWindowSeconds: number | bigint;
   minMatchSeconds: number | bigint;
+  minBet: number | bigint;
   totalEscrowed: number | bigint;
   paused: boolean;
   bump: number;
@@ -108,6 +110,7 @@ export function getConfigEncoder(): FixedSizeEncoder<ConfigArgs> {
       ["globalCap", getU64Encoder()],
       ["disputeWindowSeconds", getI64Encoder()],
       ["minMatchSeconds", getI64Encoder()],
+      ["minBet", getU64Encoder()],
       ["totalEscrowed", getU64Encoder()],
       ["paused", getBooleanEncoder()],
       ["bump", getU8Encoder()],
@@ -131,6 +134,7 @@ export function getConfigDecoder(): FixedSizeDecoder<Config> {
     ["globalCap", getU64Decoder()],
     ["disputeWindowSeconds", getI64Decoder()],
     ["minMatchSeconds", getI64Decoder()],
+    ["minBet", getU64Decoder()],
     ["totalEscrowed", getU64Decoder()],
     ["paused", getBooleanDecoder()],
     ["bump", getU8Decoder()],
@@ -212,5 +216,5 @@ export async function fetchAllMaybeConfig(
 }
 
 export function getConfigSize(): number {
-  return 220;
+  return 228;
 }

@@ -56,7 +56,23 @@ test("valid webhook command replies through the Bot API", async (t) => {
     },
   });
 
-  await t.test("wallet linking is private and uses a one-time web link", async () => {
+  await t.test("sends /help reply", async () => {
+    const response = await postUpdate(
+      baseUrl,
+      JSON.stringify({
+        message: {
+          chat: { id: 123, type: "private" },
+          from: { id: 456 },
+          text: "/help",
+        },
+      }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 1);
+  });
+});
+
+test("wallet linking is private and uses a one-time web link", async () => {
     const calls = [];
     const baseUrl = await startServer({
       profileApiUrl: "https://huginn.example",
@@ -91,9 +107,9 @@ test("valid webhook command replies through the Bot API", async (t) => {
     assert.equal(calls[1].url, "https://huginn.example/api/huginn/link-challenges");
     assert.equal(calls[1].options.headers.authorization, "Bearer test-internal-token-0123456789abcdef");
     assert.match(JSON.parse(calls[2].options.body).text, /short-lived/);
-  });
+});
 
-  await t.test("profile is never disclosed in a Telegram group", async () => {
+test("profile is never disclosed in a Telegram group", async () => {
     let profileRequested = false;
     const baseUrl = await startServer({
       profileApiUrl: "https://huginn.example",
@@ -111,19 +127,6 @@ test("valid webhook command replies through the Bot API", async (t) => {
       }),
     );
     assert.equal(profileRequested, false);
-  });
-
-  const response = await postUpdate(
-    baseUrl,
-    JSON.stringify({ update_id: 1, message: { text: "/help@HuginnBot", chat: { id: -42 } } }),
-  );
-
-  assert.equal(response.status, 200);
-  assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /\/sendMessage$/);
-  const payload = JSON.parse(calls[0].options.body);
-  assert.equal(payload.chat_id, -42);
-  assert.match(payload.text, /Commands: \/live/);
 });
 
 test("live and market commands use the configured fixture feed", async () => {

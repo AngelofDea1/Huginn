@@ -2,15 +2,18 @@ import { fetchFixtureFeed, formatFixtureReply } from "@huginn/core/fixtures";
 import { createWalletLink, fetchChatProfile } from "@huginn/core/profile";
 
 export const DISCORD_COMMANDS = [
-  { name: "help", description: "See Huginn commands and current pilot limits" },
+  { name: "help", description: "See Huginn commands" },
   { name: "live", description: "Show live scores and upcoming fixtures" },
   { name: "schedule", description: "Show upcoming football fixtures" },
-  { name: "markets", description: "Preview fixtures and Huginn market status" },
+  { name: "markets", description: "List open Huginn markets" },
   { name: "link", description: "Link a wallet to your Huginn chat profile" },
   { name: "profile", description: "View your linked wallet and preferences" },
   { name: "wallet", description: "Link a wallet to your Huginn chat profile" },
-  { name: "bet", description: "Check whether chat betting is available" },
-  { name: "status", description: "Check Huginn pilot status" },
+  { name: "bet", description: "Place a pre-match bet from chat" },
+  { name: "portfolio", description: "View your open bets and vault balance" },
+  { name: "claim", description: "Claim finalized winnings to your vault" },
+  { name: "alerts", description: "Manage live match alert preferences" },
+  { name: "status", description: "Check Huginn service status" },
 ].map((command) => ({
   ...command,
   type: 1,
@@ -63,11 +66,16 @@ export async function buildCommandReply(
           ? `${profile.wallet.slice(0, 5)}…${profile.wallet.slice(-5)}`
           : "linked";
       const style = profile.preferences?.responseStyle;
-      const setupUrl = new URL("/setup", profileApiUrl).toString();
-      return `Wallet: ${wallet}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${setupUrl}`;
+      const accountUrl = new URL("/account", profileApiUrl).toString();
+      return `Wallet: ${wallet}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${accountUrl}`;
     } catch (error) {
       throw new Error("Huginn profile lookup is temporarily unavailable", { cause: error });
     }
+  }
+  if (command === "portfolio" || command === "claim" || command === "alerts") {
+    return profileApiUrl
+      ? `Manage your positions, claims, and alerts on:\n${new URL("/account", profileApiUrl)}`
+      : "Open /account on the Huginn website.";
   }
   if (command === "bet") {
     if (!profileApiUrl || !internalToken || typeof userId !== "string") {
