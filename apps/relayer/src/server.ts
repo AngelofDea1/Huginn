@@ -15,11 +15,17 @@ import {
   setTransactionMessageLifetimeUsingBlockhash,
   signTransactionMessageWithSigners,
 } from '@solana/kit';
-import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
+import {
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstructionAsync,
+  getMintToInstruction,
+  TOKEN_PROGRAM_ADDRESS,
+} from '@solana-program/token';
 import {
   findMarketPda,
   findOperatorPda,
   findUserVaultPda,
+  findPositionPda,
   getPlaceBetInstructionAsync,
 } from '@huginn/chain-client';
 import { Redis } from '@upstash/redis';
@@ -28,12 +34,12 @@ import { decryptChatKey } from '../../../packages/core/src/chatKeyCrypto.ts';
 export interface RelayerBetRequest {
   userId: string;
   platform: 'telegram' | 'discord' | 'whatsapp';
-  wallet: string;
-  operatorId: string;
+  wallet?: string;
+  operatorId?: string;
   marketId: string;
   outcome: 'HOME' | 'DRAW' | 'AWAY';
   amount: number;
-  kickoffAt: number;
+  kickoffAt?: number;
   idempotencyKey: string;
 }
 
@@ -43,6 +49,7 @@ export interface RelayerOptions {
   rateLimitWindowMs?: number;
   now?: () => number;
   submitBet?: (req: RelayerBetRequest) => Promise<{ signature: string }>;
+  mintTestUsdc?: (wallet: string) => Promise<{ signature: string; amount: string }>;
 }
 
 function safeBearerMatch(authHeader: string, expectedToken: string): boolean {
@@ -59,6 +66,9 @@ export function mapProgramError(err: unknown): string {
   if (msg.includes('MarketClosed') || msg.includes('MarketLocked')) {
     return 'Betting is closed for this match.';
   }
+  if (msg.includes('NotLinked')) {
+    return 'Link your wallet first. Open Portfolio on the website and connect this chat.';
+  }
   if (msg.includes('BetTooSmall')) {
     return 'Minimum bet is 1 USDC.';
   }
@@ -66,12 +76,56 @@ export function mapProgramError(err: unknown): string {
     return 'Bet exceeds your chat key limit.';
   }
   if (msg.includes('InsufficientBalance')) {
-    return 'Insufficient vault balance. Deposit test USDC on /account.';
+    return 'Insufficient vault balance. Deposit test USDC on the Portfolio page.';
   }
   if (msg.includes('KeyExpired') || msg.includes('InvalidAuthority')) {
-    return 'Chat key expired or revoked. Set a new one on /account.';
+    return 'Chat key expired or revoked. Set a new one on the Portfolio page.';
   }
   return 'Bet could not be submitted. Please try again.';
+}
+
+
+const FAUCET_AMOUNT_BASE_UNITS = 100n * 1_000_000n;
+const FAUCET_COOLDOWN_SECONDS = 24 * 60 * 60;
+
+/** Mints 100 test USDC to a wallet once per day. Devnet only. */
+export async function mintTestUsdc(walletValue: string): Promise<{ signature: string; amount: string }> {
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+  const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
+  const mint = address(process.env.HUGINN_USDC_MINT || 'GfiYqgfx9F6Z4Vxy1jJqTAXitnnMRjT6p2Ku9n85wqSZ');
+  const raw = process.env.FAUCET_KEYPAIR;
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!raw || !redisUrl || !redisToken) throw new Error('Faucet is not configured');
+
+  const owner = address(walletValue);
+  const redis = new Redis({ url: redisUrl, token: redisToken });
+  const claimed = await redis.set(`huginn:faucet:${owner}`, '1', { nx: true, ex: FAUCET_COOLDOWN_SECONDS });
+  if (!claimed) throw new Error('FaucetCooldown');
+
+  try {
+    const secretBytes = raw.trim().startsWith('[') ? JSON.parse(raw) : JSON.parse(fs.readFileSync(raw, 'utf8'));
+    const authority = await createKeyPairSignerFromBytes(Uint8Array.from(secretBytes));
+    const [token] = await findAssociatedTokenPda({ mint, owner, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    const createAta = await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: authority, mint, owner });
+    const mintTo = getMintToInstruction({ mint, token, mintAuthority: authority, amount: FAUCET_AMOUNT_BASE_UNITS });
+
+    const rpc = createSolanaRpc(rpcUrl);
+    const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+    const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+    const tx = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(authority, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+      (m) => appendTransactionMessageInstructions([createAta, mintTo], m)
+    );
+    const signed = await signTransactionMessageWithSigners(tx);
+    await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, { commitment: 'confirmed' });
+    return { signature: String(getSignatureFromTransaction(signed)), amount: '100' };
+  } catch (err) {
+    await redis.del(`huginn:faucet:${owner}`);
+    throw err;
+  }
 }
 
 export function createRelayerServer(options: RelayerOptions = {}) {
@@ -105,7 +159,13 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       const payer = await createKeyPairSignerFromBytes(Uint8Array.from(secretBytes));
 
       const redis = new Redis({ url: redisUrl, token: redisToken });
-      const encryptedChatKey = await redis.get<string>(`huginn:chat_key:${bet.wallet}`);
+      const walletAddress =
+        bet.wallet ??
+        (await redis.get<string>(`huginn:profile:identity:${bet.platform}:${bet.userId}`));
+      if (!walletAddress) {
+        throw new Error('NotLinked');
+      }
+      const encryptedChatKey = await redis.get<string>(`huginn:chat_key:${walletAddress}`);
       if (!encryptedChatKey) {
         throw new Error('KeyExpired');
       }
@@ -114,7 +174,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
 
       const [operator] = await findOperatorPda({ operatorId: BigInt(1) });
       const [market] = await findMarketPda({ operator, marketId: BigInt(bet.marketId) });
-      const owner = address(bet.wallet);
+      const owner = address(walletAddress);
       const [userVault] = await findUserVaultPda({ owner });
       const [userVaultTokenAccount] = await findAssociatedTokenPda({
         mint: usdcMint,
@@ -127,6 +187,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
       });
 
+      const [position] = await findPositionPda({ market, owner });
       const outcomeIndex = bet.outcome === 'HOME' ? 0 : bet.outcome === 'DRAW' ? 1 : 2;
       const amountBaseUnits = BigInt(Math.round(bet.amount * 1_000_000));
 
@@ -137,6 +198,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
         userVault,
         userVaultTokenAccount,
         marketTokenAccount,
+        position,
         usdcMint,
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
         marketId: BigInt(bet.marketId),
@@ -165,6 +227,38 @@ export function createRelayerServer(options: RelayerOptions = {}) {
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && req.url === '/faucet') {
+      if (!internalToken || !safeBearerMatch(req.headers.authorization ?? '', internalToken)) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      try {
+        const { wallet } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { wallet?: string };
+        if (!wallet || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid wallet address.' }));
+          return;
+        }
+        const result = await (options.mintTestUsdc ?? mintTestUsdc)(wallet);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...result }));
+      } catch (err) {
+        const cooldown = err instanceof Error && err.message === 'FaucetCooldown';
+        res.writeHead(cooldown ? 429 : 400, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            error: cooldown
+              ? 'You already received test USDC today. Try again in 24 hours.'
+              : 'The faucet could not send test USDC right now.',
+          })
+        );
+      }
       return;
     }
 
@@ -218,7 +312,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       return;
     }
 
-    if (Math.floor(now() / 1000) >= body.kickoffAt) {
+    if (typeof body.kickoffAt === 'number' && Math.floor(now() / 1000) >= body.kickoffAt) {
       res.writeHead(400, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'Betting is closed for this match.' }));
       return;

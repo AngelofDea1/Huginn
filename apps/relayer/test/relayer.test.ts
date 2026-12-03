@@ -8,10 +8,10 @@ test('mapProgramError translates Anchor errors into user-facing messages', () =>
   assert.equal(mapProgramError(new Error('ExceedsCap')), 'Bet exceeds your chat key limit.');
   assert.equal(
     mapProgramError(new Error('InsufficientBalance')),
-    'Insufficient vault balance. Deposit test USDC on /account.'
+    'Insufficient vault balance. Deposit test USDC on the Portfolio page.'
   );
   assert.equal(
     mapProgramError(new Error('KeyExpired')),
-    'Chat key expired or revoked. Set a new one on /account.'
+    'Chat key expired or revoked. Set a new one on the Portfolio page.'
   );
 });

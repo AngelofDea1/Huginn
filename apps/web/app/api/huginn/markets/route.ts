@@ -7,75 +7,77 @@ import {
   findOperatorPda,
   HUGINN_PROGRAM_ADDRESS,
 } from "@huginn/chain-client";
-import { fetchFixtureFeed } from "@huginn/core/fixtures";
+import { fixturesConfigured, getFixtureFeed } from "@/lib/fixtures";
 
 export const runtime = "nodejs";
 
-function rpcOrigin() {
-  const rpcUrl =
+const REFERENCE_OPERATOR_ID = BigInt(1);
+
+function rpcUrl() {
+  const value =
     process.env.HUGINN_SOLANA_RPC_URL ??
     process.env.NEXT_PUBLIC_SOLANA_RPC_URL ??
     "https://api.devnet.solana.com";
-  const parsed = new URL(rpcUrl);
+  const parsed = new URL(value);
   if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
-    throw new Error("HUGINN_SOLANA_RPC_URL must be an HTTP(S) endpoint.");
+    throw new Error("Solana RPC URL must be an HTTP(S) endpoint.");
   }
   return parsed.toString();
 }
 
+const noStore = { "cache-control": "no-store" };
+
 export async function GET() {
   try {
-    const apiUrl = process.env.HUGINN_API_URL;
-    if (!apiUrl) {
-      return Response.json(
-        { error: "The fixture service is not configured.", markets: [], fixtures: [] },
-        { status: 503, headers: { "cache-control": "no-store" } },
-      );
-    }
-
-    const [feed, rpc] = await Promise.all([
-      fetchFixtureFeed(apiUrl),
-      Promise.resolve(createSolanaRpc(rpcOrigin())),
-    ]);
+    const rpc = createSolanaRpc(rpcUrl());
     const [configAddress] = await findConfigPda();
     const maybeConfig = await fetchMaybeConfig(rpc, configAddress);
-    const fixtures = [...feed.upcoming, ...feed.live]
-      .filter((fixture) => fixture.id !== null)
-      .slice(0, 20);
 
     if (!maybeConfig.exists || maybeConfig.programAddress !== HUGINN_PROGRAM_ADDRESS) {
+      return Response.json({ configured: false, markets: [] }, { headers: noStore });
+    }
+    const config = maybeConfig.data;
+
+    if (!fixturesConfigured()) {
       return Response.json(
-        { configured: false, cluster: "devnet", fixtures, markets: [] },
-        { headers: { "cache-control": "no-store" } },
+        {
+          configured: true,
+          paused: config.paused,
+          usdcMint: config.usdcMint,
+          perUserCap: String(config.perUserCap),
+          feeBps: config.feeBps,
+          minBet: String(config.minBet),
+          markets: [],
+          error: "Match data is not configured.",
+        },
+        { headers: noStore },
       );
     }
 
-    const config = maybeConfig.data;
-    const [operatorAddress] = await findOperatorPda({ operatorId: BigInt(1) });
-    const marketResults = await Promise.all(
-      fixtures.map(async (fixture) => {
-        const marketId = BigInt(fixture.id!);
-        const [marketAddress] = await findMarketPda({
-          operator: operatorAddress,
-          marketId,
-        });
+    const feed = await getFixtureFeed();
+    const [operatorAddress] = await findOperatorPda({ operatorId: REFERENCE_OPERATOR_ID });
+    const now = Date.now();
+
+    const results = await Promise.all(
+      feed.upcoming.slice(0, 40).map(async (fixture) => {
+        const marketId = BigInt(fixture.id);
+        const [marketAddress] = await findMarketPda({ operator: operatorAddress, marketId });
         const maybeMarket = await fetchMaybeMarket(rpc, marketAddress);
         if (
           !maybeMarket.exists ||
           maybeMarket.programAddress !== HUGINN_PROGRAM_ADDRESS ||
-          maybeMarket.data.fixtureId !== marketId ||
           maybeMarket.data.status !== 0 ||
-          BigInt(fixture.kickoff) <= BigInt(Math.floor(Date.now() / 1000))
+          Date.parse(fixture.kickoff) <= now
         ) {
           return null;
         }
-
         return {
+          operator: "huginn",
           address: marketAddress,
-          fixtureId: fixture.id,
-          kickoff: fixture.kickoff,
+          marketId: fixture.id,
           home: fixture.home,
           away: fixture.away,
+          kickoff: fixture.kickoff,
           pools: maybeMarket.data.pools.map(String),
         };
       }),
@@ -85,20 +87,18 @@ export async function GET() {
       {
         configured: true,
         paused: config.paused,
-        cluster: "devnet",
         usdcMint: config.usdcMint,
         perUserCap: String(config.perUserCap),
         feeBps: config.feeBps,
-        markets: marketResults.filter((market) => market !== null),
-        fixtures,
+        markets: results.filter((m) => m !== null),
       },
-      { headers: { "cache-control": "no-store" } },
+      { headers: noStore },
     );
   } catch (error) {
-    console.error("Huginn market lookup failed:", error instanceof Error ? error.name : "UnknownError");
+    console.error("Huginn market lookup failed:", error instanceof Error ? error.message : "UnknownError");
     return Response.json(
-      { error: "Live markets are temporarily unavailable.", markets: [], fixtures: [] },
-      { status: 502, headers: { "cache-control": "no-store" } },
+      { error: "Markets are temporarily unavailable.", markets: [] },
+      { status: 502, headers: noStore },
     );
   }
 }

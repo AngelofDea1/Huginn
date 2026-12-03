@@ -1,12 +1,16 @@
 import { fetchFixtureFeed, formatFixtureReply } from "@huginn/core/fixtures";
-import { createWalletLink, fetchChatProfile } from "@huginn/core/profile";
+import { createWalletLink, fetchChatProfile, redeemChatLinkCode } from "@huginn/core/profile";
 
 export const DISCORD_COMMANDS = [
   { name: "help", description: "See Huginn commands" },
   { name: "live", description: "Show live scores and upcoming fixtures" },
   { name: "schedule", description: "Show upcoming football fixtures" },
   { name: "markets", description: "List open Huginn markets" },
-  { name: "link", description: "Link a wallet to your Huginn chat profile" },
+  {
+    name: "link",
+    description: "Link this Discord account to your Huginn wallet",
+    options: [{ type: 3, name: "code", description: "Code from the Huginn Portfolio page", required: false }],
+  },
   { name: "profile", description: "View your linked wallet and preferences" },
   { name: "wallet", description: "Link a wallet to your Huginn chat profile" },
   { name: "bet", description: "Place a pre-match bet from chat" },
@@ -35,7 +39,7 @@ export async function buildCommandReply(
   command,
   apiUrl,
   fetchImpl = fetch,
-  { profileApiUrl = process.env.HUGINN_PROFILE_API_URL, internalToken = process.env.HUGINN_INTERNAL_API_TOKEN, userId } = {},
+  { profileApiUrl = process.env.HUGINN_PROFILE_API_URL, internalToken = process.env.HUGINN_INTERNAL_API_TOKEN, userId, code } = {},
 ) {
   if (isFixtureCommand(command)) {
     if (!apiUrl) return "Live fixtures are not configured on this service yet.";
@@ -43,6 +47,15 @@ export async function buildCommandReply(
     return formatFixtureReply(command, feed);
   }
 
+  if (command === "link" && typeof code === "string" && code.trim()) {
+    if (!profileApiUrl || !internalToken || typeof userId !== "string") {
+      return "Linking is not configured on this service yet.";
+    }
+    const result = await redeemChatLinkCode(profileApiUrl, internalToken, "discord", userId, code.trim().toUpperCase(), fetchImpl);
+    return result.ok
+      ? "Discord is linked to your wallet. Set your betting limits on the Portfolio page, then use /markets."
+      : `${result.error} Create a new code on the Portfolio page.`;
+  }
   if (command === "link" || command === "wallet") {
     if (!profileApiUrl || !internalToken || typeof userId !== "string") {
       return "Wallet linking is not configured on this service yet.";
@@ -66,7 +79,7 @@ export async function buildCommandReply(
           ? `${profile.wallet.slice(0, 5)}…${profile.wallet.slice(-5)}`
           : "linked";
       const style = profile.preferences?.responseStyle;
-      const accountUrl = new URL("/account", profileApiUrl).toString();
+      const accountUrl = new URL("/portfolio?tab=chats", profileApiUrl).toString();
       return `Wallet: ${wallet}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${accountUrl}`;
     } catch (error) {
       throw new Error("Huginn profile lookup is temporarily unavailable", { cause: error });
@@ -74,7 +87,7 @@ export async function buildCommandReply(
   }
   if (command === "portfolio" || command === "claim" || command === "alerts") {
     return profileApiUrl
-      ? `Manage your positions, claims, and alerts on:\n${new URL("/account", profileApiUrl)}`
+      ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website.";
   }
   if (command === "bet") {
@@ -90,10 +103,10 @@ export async function buildCommandReply(
     }
   }
   if (command === "status") {
-    return "Discord is in read-only pilot mode. Wallets and on-chain actions are not enabled.";
+    return "Huginn is live on Solana devnet with test USDC. Use /markets to see open matches.";
   }
   if (command === "help") {
-    return "Commands: /live, /schedule, /markets, /wallet, /bet, /status. Fixture previews are read-only; betting is not enabled.";
+    return "Commands: /markets, /bet, /portfolio, /claim, /alerts, /link, /profile, /live, /schedule, /status.";
   }
 
   return "That Huginn command is not available. Try /help.";

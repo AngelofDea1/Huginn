@@ -47,8 +47,7 @@ export default function ForMarketsPage() {
           </div>
 
           <div className="mb-14 grid gap-5 md:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-card p-7">
-              <div className="mb-2 font-heading text-sm text-primary">Step 1</div>
+            <div className="rounded-2xl border border-border bg-card p-7 text-center">
               <h2 className="m-0 mb-2 font-heading text-xl font-normal text-foreground">
                 Implement MarketConnector
               </h2>
@@ -56,8 +55,7 @@ export default function ForMarketsPage() {
                 Expose listMarkets, quote, buildBetTx, getPositions, and onResult.
               </p>
             </div>
-            <div className="rounded-2xl border border-border bg-card p-7">
-              <div className="mb-2 font-heading text-sm text-primary">Step 2</div>
+            <div className="rounded-2xl border border-border bg-card p-7 text-center">
               <h2 className="m-0 mb-2 font-heading text-xl font-normal text-foreground">
                 Register an Operator PDA
               </h2>
@@ -65,8 +63,7 @@ export default function ForMarketsPage() {
                 Your markets are isolated under your own operator namespace on Solana.
               </p>
             </div>
-            <div className="rounded-2xl border border-border bg-card p-7">
-              <div className="mb-2 font-heading text-sm text-primary">Step 3</div>
+            <div className="rounded-2xl border border-border bg-card p-7 text-center">
               <h2 className="m-0 mb-2 font-heading text-xl font-normal text-foreground">
                 Go live in Telegram &amp; Discord
               </h2>
@@ -74,6 +71,22 @@ export default function ForMarketsPage() {
                 Every bot reply names your market clearly and groups positions by operator.
               </p>
             </div>
+          </div>
+
+          <div className="mx-auto mb-14 max-w-[720px]">
+            <h2 className="mb-4 text-center font-heading text-2xl font-normal">What you implement</h2>
+            <pre className="m-0 overflow-x-auto rounded-2xl border border-border bg-card p-6 text-left text-sm leading-relaxed text-muted-foreground">
+{`interface MarketConnector {
+  listMarkets(): Promise<MarketSummary[]>
+  quote(marketId, outcome, amount): Promise<OutcomeQuote>
+  buildBetTx(wallet, marketId, outcome, amount): Promise<BuiltBetTx>
+  getPositions(wallet): Promise<WalletPosition[]>
+  onResult(callback): () => void
+}`}
+            </pre>
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              Huginn already ships connectors for its own markets and a read-only Polymarket listing.
+            </p>
           </div>
 
           <div className="mx-auto max-w-[560px] rounded-2xl border border-border bg-card p-8">
@@ -122,7 +135,7 @@ export default function ForMarketsPage() {
                 <p className="m-0 text-sm text-primary">Request received. We will reach out shortly.</p>
               )}
               {status === "error" && (
-                <p className="m-0 text-sm text-destructive">Could not send request. Please try again.</p>
+                <p className="m-0 text-sm text-destructive-foreground" role="alert">Could not send request. Please try again.</p>
               )}
             </form>
           </div>

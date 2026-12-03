@@ -1,6 +1,15 @@
 import { Redis } from "@upstash/redis";
-import { createHmac, randomBytes, timingSafeEqual, verify, createPublicKey } from "node:crypto";
-import { address, getAddressEncoder } from "@solana/kit";
+import {
+  createCipheriv,
+  createHash,
+  createHmac,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  timingSafeEqual,
+  verify,
+} from "node:crypto";
+import { address, getAddressDecoder, getAddressEncoder } from "@solana/kit";
 
 export const profileDefaults = {
   channels: [],
@@ -403,4 +412,146 @@ export function isAllowedProfileOrigin(request: Request) {
 export function createWebWalletChallenge(walletValue: unknown) {
   if (!validateWallet(walletValue)) throw new ProfileServiceError(400, "Invalid wallet address.");
   return createLinkChallenge("web", address(walletValue));
+}
+
+
+// ---------------------------------------------------------------------------
+// Website-initiated chat linking
+//
+// Signed-in wallets create a short code. The Telegram or Discord bot redeems it
+// with the internal token, which binds that chat account to the wallet.
+// ---------------------------------------------------------------------------
+
+const CHAT_LINK_TTL_SECONDS = 10 * 60;
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const REDEEM_LIMIT = 8;
+
+const REDEEM_CODE_SCRIPT = `
+local value = redis.call("GET", KEYS[1])
+if not value then return "missing" end
+local code = cjson.decode(value)
+if code.platform ~= ARGV[1] or code.wallet ~= ARGV[2] then return "missing" end
+local current = redis.call("GET", KEYS[2])
+if current and current ~= ARGV[2] then return "identity-conflict" end
+redis.call("SET", KEYS[2], ARGV[2])
+redis.call("SADD", KEYS[3], KEYS[2])
+redis.call("SET", KEYS[4], ARGV[3], "NX")
+redis.call("DEL", KEYS[1])
+return "linked"
+`;
+
+function chatLinkKey(code: string) {
+  return `huginn:profile:chatlink:${code}`;
+}
+
+function newChatLinkCode() {
+  const bytes = randomBytes(8);
+  let code = "";
+  for (const byte of bytes) code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+  return code;
+}
+
+export async function createChatLinkCode(wallet: string, platform: string) {
+  if (!validateWallet(wallet)) throw new ProfileServiceError(400, "Invalid wallet address.");
+  if (platform !== "telegram" && platform !== "discord") {
+    throw new ProfileServiceError(400, "Choose Telegram or Discord.");
+  }
+  const code = newChatLinkCode();
+  const expiresAt = Date.now() + CHAT_LINK_TTL_SECONDS * 1000;
+  await getRedis().set(chatLinkKey(code), JSON.stringify({ platform, wallet, expiresAt }), {
+    ex: CHAT_LINK_TTL_SECONDS,
+  });
+  return { code, expiresAt };
+}
+
+export async function redeemChatLinkCode(platform: unknown, userId: unknown, codeValue: unknown) {
+  if ((platform !== "telegram" && platform !== "discord") || !validateUserId(userId)) {
+    throw new ProfileServiceError(400, "Invalid chat identity.");
+  }
+  const code = typeof codeValue === "string" ? codeValue.trim().toUpperCase() : "";
+  if (!/^[A-HJKMNP-Z2-9]{8}$/.test(code)) {
+    throw new ProfileServiceError(400, "That code is not valid. Create a new one on the website.");
+  }
+
+  const redis = getRedis();
+  const attemptsKey = `huginn:profile:redeem-attempts:${platform}:${userId}`;
+  const attempts = await redis.incr(attemptsKey);
+  if (attempts === 1) await redis.expire(attemptsKey, CHAT_LINK_TTL_SECONDS);
+  if (attempts > REDEEM_LIMIT) {
+    throw new ProfileServiceError(429, "Too many attempts. Wait ten minutes and try again.");
+  }
+
+  const stored = await redis.get<{ platform: string; wallet: string }>(chatLinkKey(code));
+  if (!stored || stored.platform !== platform || !validateWallet(stored.wallet)) {
+    throw new ProfileServiceError(404, "That code expired or was already used. Create a new one on the website.");
+  }
+
+  const result = await getRedis()
+    .createScript<string>(REDEEM_CODE_SCRIPT)
+    .eval(
+      [
+        chatLinkKey(code),
+        identityKey(platform, userId),
+        `huginn:profile:wallet-identities:${stored.wallet}`,
+        profileKey(stored.wallet),
+      ],
+      [platform, stored.wallet, JSON.stringify(profileDefaults)],
+    );
+
+  if (result === "identity-conflict") {
+    throw new ProfileServiceError(409, "This chat account is already linked to a different wallet.");
+  }
+  if (result !== "linked") {
+    throw new ProfileServiceError(404, "That code expired or was already used. Create a new one on the website.");
+  }
+  return { wallet: stored.wallet };
+}
+
+export async function getLinkedPlatforms(wallet: string) {
+  if (!validateWallet(wallet)) throw new ProfileServiceError(400, "Invalid wallet address.");
+  const keys = (await getRedis().smembers(`huginn:profile:wallet-identities:${wallet}`)) as string[];
+  const platforms = new Set<string>();
+  for (const key of keys) {
+    const match = /^huginn:profile:identity:(telegram|discord):/.exec(key);
+    if (match) platforms.add(match[1]);
+  }
+  return { telegram: platforms.has("telegram"), discord: platforms.has("discord") };
+}
+
+export async function unlinkPlatform(wallet: string, platform: unknown) {
+  if (!validateWallet(wallet)) throw new ProfileServiceError(400, "Invalid wallet address.");
+  if (platform !== "telegram" && platform !== "discord") {
+    throw new ProfileServiceError(400, "Choose Telegram or Discord.");
+  }
+  const redis = getRedis();
+  const setKey = `huginn:profile:wallet-identities:${wallet}`;
+  const keys = (await redis.smembers(setKey)) as string[];
+  for (const key of keys) {
+    if (!key.startsWith(`huginn:profile:identity:${platform}:`)) continue;
+    if ((await redis.get<string>(key)) === wallet) await redis.del(key);
+    await redis.srem(setKey, key);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Capped chat key: the server creates the key pair and keeps the secret
+// encrypted. The wallet owner authorises its public key on-chain with caps.
+// ---------------------------------------------------------------------------
+
+export async function createChatKey(wallet: string) {
+  if (!validateWallet(wallet)) throw new ProfileServiceError(400, "Invalid wallet address.");
+  const secret = getSecret("CHAT_KEY_SECRET", 16);
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const seed = privateKey.export({ format: "der", type: "pkcs8" }).subarray(-32);
+  const pub = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
+  const secretKey = JSON.stringify(Array.from(Buffer.concat([seed, pub])));
+  const chatKey = getAddressDecoder().decode(new Uint8Array(pub));
+
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", createHash("sha256").update(secret).digest(), iv);
+  const data = Buffer.concat([cipher.update(secretKey, "utf8"), cipher.final()]);
+  const encrypted = `${iv.toString("base64")}.${cipher.getAuthTag().toString("base64")}.${data.toString("base64")}`;
+
+  await getRedis().set(`huginn:chat_key:${wallet}`, encrypted);
+  return { chatKey: chatKey as string };
 }

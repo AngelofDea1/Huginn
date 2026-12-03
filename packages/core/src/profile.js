@@ -86,3 +86,14 @@ export async function fetchChatProfile(
   });
   return readJsonResponse(response, "profile lookup");
 }
+
+export async function redeemChatLinkCode(profileApiUrl, internalToken, platform, userId, code, fetchImpl = fetch) {
+  const response = await fetchImpl(new URL("/api/huginn/chat-link/redeem", profileApiUrl), {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+    body: JSON.stringify({ platform, userId, code }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) return { ok: false, error: typeof body?.error === "string" ? body.error : "Code not accepted." };
+  return { ok: true };
+}

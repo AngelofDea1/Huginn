@@ -1,5 +1,5 @@
 import { fetchFixtureFeed, formatFixtureReply } from "@huginn/core/fixtures";
-import { createWalletLink, fetchChatProfile } from "@huginn/core/profile";
+import { createWalletLink, fetchChatProfile, redeemChatLinkCode } from "@huginn/core/profile";
 
 const COMMAND_RE = /^\/([a-z0-9_]+)(?:@[a-z0-9_]+)?(?:\s|$)/i;
 
@@ -43,6 +43,24 @@ export async function handleTelegramUpdate(
 
   if (PRIVATE_COMMANDS.has(command) && message.chat?.type !== "private") {
     reply = "Open a direct chat with Huginn to link a wallet or view your profile.";
+  } else if (
+    (command === "start" || command === "link") &&
+    /^(?:link_)?[A-HJKMNP-Z2-9]{8}$/i.test(message.text.trim().split(/\s+/)[1] ?? "")
+  ) {
+    const code = message.text.trim().split(/\s+/)[1].replace(/^link_/i, "").toUpperCase();
+    if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
+      reply = "Linking is not configured on this service yet.";
+    } else {
+      try {
+        const result = await redeemChatLinkCode(profileApiUrl, internalToken, "telegram", String(message.from.id), code, fetchImpl);
+        reply = result.ok
+          ? "Telegram is linked to your wallet. Set your betting limits on the Portfolio page, then use /markets."
+          : `${result.error} Create a new code on the Portfolio page.`;
+      } catch (error) {
+        onError(error);
+        reply = "Linking is temporarily unavailable. Try again shortly.";
+      }
+    }
   } else if (command === "link" || command === "wallet") {
     if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
       reply = "Wallet linking is not configured on this service yet.";
@@ -63,15 +81,15 @@ export async function handleTelegramUpdate(
     }
   } else if (command === "portfolio") {
     reply = profileApiUrl
-      ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/account", profileApiUrl)}`
+      ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website to view your portfolio.";
   } else if (command === "claim") {
     reply = profileApiUrl
-      ? `Claim finalized winnings to your vault on:\n${new URL("/account", profileApiUrl)}`
+      ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website to claim winnings.";
   } else if (command === "alerts") {
     reply = profileApiUrl
-      ? `Manage your live goal, red card, and quiet-hours preferences:\n${new URL("/account", profileApiUrl)}`
+      ? `Manage your live goal, red card, and quiet-hours preferences:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website to manage alert preferences.";
   } else if (command === "profile") {
     if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
@@ -92,7 +110,7 @@ export async function handleTelegramUpdate(
           const walletSummary =
             typeof wallet === "string" ? `${wallet.slice(0, 5)}…${wallet.slice(-5)}` : "linked";
           const style = profile.preferences?.responseStyle;
-          const accountUrl = new URL("/account", profileApiUrl).toString();
+          const accountUrl = new URL("/portfolio?tab=chats", profileApiUrl).toString();
           reply = `Wallet: ${walletSummary}\nReply style: ${typeof style === "string" ? style : "Balanced"}\n\nPreferences: ${accountUrl}`;
         }
       } catch (error) {

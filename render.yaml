@@ -25,6 +25,16 @@ services:
         sync: false
       - key: ADMIN_SECRET
         sync: false
+      - key: CHAT_KEY_SECRET
+        sync: false
+      - key: RELAYER_URL
+        sync: false
+      - key: API_FOOTBALL_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: NEXT_PUBLIC_DISCORD_INVITE_URL
+        sync: false
 
   - type: web
     name: huginn-telegram
@@ -98,6 +108,10 @@ services:
       - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: FAUCET_KEYPAIR
+        sync: false
+      - key: HUGINN_USDC_MINT
         sync: false
 
   - type: web

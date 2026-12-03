@@ -99,6 +99,7 @@ async function updateDeferredResponse(interaction, apiUrl, fetchImpl, logger, pr
     content = await buildCommandReply(interaction.data.name, apiUrl, fetchImpl, {
       ...profileOptions,
       userId,
+      code: interaction.data.options?.find((o) => o.name === "code")?.value,
     });
   } catch (error) {
     logger.error("Discord command lookup failed:", error?.name ?? "Error");

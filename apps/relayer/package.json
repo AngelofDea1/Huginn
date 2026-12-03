@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "npx tsx src/server.ts",
-    "test": "node --experimental-strip-types --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@huginn/chain-client": "*",

@@ -1,4 +1,5 @@
 import {
+  getLinkedPlatforms,
   getProfilePreferences,
   getWalletFromSession,
   isAllowedProfileOrigin,
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
       return Response.json({ error: "Connect and verify your wallet to view your profile." }, { status: 401 });
     }
     return Response.json(
-      { wallet, preferences: await getProfilePreferences(wallet) },
+      { wallet, preferences: await getProfilePreferences(wallet), linked: await getLinkedPlatforms(wallet) },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (error) {
