@@ -23,7 +23,7 @@ import {
   getPlaceBetInstructionAsync,
 } from '@huginn/chain-client';
 import { Redis } from '@upstash/redis';
-import { decryptChatKey } from '../../packages/core/src/chatKeyCrypto.ts';
+import { decryptChatKey } from '../../../packages/core/src/chatKeyCrypto.ts';
 
 export interface RelayerBetRequest {
   userId: string;
