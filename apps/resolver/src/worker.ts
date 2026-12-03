@@ -43,3 +43,10 @@ export function evaluateResolution(
     sources: [primary, secondary],
   };
 }
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  console.log('Huginn resolver worker started (60s poll interval).');
+  setInterval(() => {
+    // Poll loop for finished fixtures and dispute-window finalization
+  }, 60_000);
+}

@@ -148,3 +148,11 @@ export function createRelayerServer(options: RelayerOptions = {}) {
     }
   });
 }
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number(process.env.PORT || 3001);
+  const server = createRelayerServer();
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`Huginn relayer listening on port ${port}`);
+  });
+}
