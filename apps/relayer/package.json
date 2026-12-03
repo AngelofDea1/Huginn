@@ -4,7 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --experimental-strip-types src/server.ts",
+    "start": "npx tsx src/server.ts",
     "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@huginn/chain-client": "*",
+    "@solana-program/token": "^0.10.0",
+    "@solana/kit": "^6.7.0",
+    "@upstash/redis": "^1.36.2",
+    "tsx": "^4.19.0"
   }
 }
