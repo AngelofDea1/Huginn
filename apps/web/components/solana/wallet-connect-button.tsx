@@ -24,10 +24,10 @@ export function WalletConnectButton() {
 
   const address = connected?.account?.address ? String(connected.account.address) : null;
 
-  async function handleConnect(walletName: string) {
+  async function handleConnect(wallet: (typeof wallets)[number]) {
     setError(null);
     try {
-      await connect(walletName);
+      await connect.dispatchAsync(wallet);
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to connect wallet.");
@@ -113,8 +113,9 @@ export function WalletConnectButton() {
                   <button
                     key={wallet.name}
                     type="button"
-                    onClick={() => handleConnect(wallet.name)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted/40"
+                    disabled={connect.isRunning}
+                    onClick={() => void handleConnect(wallet)}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-background px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted/40 disabled:opacity-50"
                   >
                     <span>{wallet.name}</span>
                     <span className="text-xs text-muted-foreground">Connect →</span>
