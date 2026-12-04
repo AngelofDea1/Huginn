@@ -190,6 +190,7 @@ async function main() {
     const compCode = fd.competition?.code || "";
 
     const { event, via } = await findInTsdb(tsdbKey, home, away, date, compCode);
+    await redis.set(`huginn:fixturename:${id}`, `${home} vs ${away}`);
     if (!event?.idEvent) {
       const espn = await findInEspn(home, away, date, compCode);
       if (espn) {
