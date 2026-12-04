@@ -109,6 +109,61 @@ async function findInTsdb(
   return { event: null, via: "none" };
 }
 
+const ESPN_LEAGUES: Record<string, string> = {
+  DED: "ned.1",
+  BL1: "ger.1",
+  BL2: "ger.2",
+  SA: "ita.1",
+  FL1: "fra.1",
+  PD: "esp.1",
+  PL: "eng.1",
+  ELC: "eng.2",
+};
+
+async function findInEspn(
+  home: string,
+  away: string,
+  date: string,
+  compCode: string,
+): Promise<{ league: string; eventId: string; status: string; score: string } | null> {
+  const league = ESPN_LEAGUES[compCode];
+  if (!league) return null;
+  const dateYyyymmdd = date.replace(/-/g, "");
+  const res = await fetch(
+    `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard?dates=${dateYyyymmdd}`,
+  );
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    events?: Array<{
+      id?: string;
+      status?: { type?: { name?: string } };
+      competitions?: Array<{
+        competitors?: Array<{
+          homeAway?: string;
+          score?: string;
+          team?: { displayName?: string; shortDisplayName?: string; name?: string };
+        }>;
+      }>;
+    }>;
+  };
+  for (const ev of data.events ?? []) {
+    const comps = ev.competitions?.[0]?.competitors ?? [];
+    const h = comps.find((c) => c.homeAway === "home");
+    const a = comps.find((c) => c.homeAway === "away");
+    const hName = h?.team?.shortDisplayName || h?.team?.displayName || h?.team?.name || "";
+    const aName = a?.team?.shortDisplayName || a?.team?.displayName || a?.team?.name || "";
+    if (ev.id && teamsMatch(home, away, hName, aName)) {
+      return {
+        league,
+        eventId: ev.id,
+        status: ev.status?.type?.name ?? "unknown",
+        score: `${h?.score ?? "?"}-${a?.score ?? "?"}`,
+      };
+    }
+  }
+  return null;
+}
+
 async function main() {
   const footballDataKey = process.env.FOOTBALL_DATA_API_KEY;
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
@@ -118,13 +173,16 @@ async function main() {
     throw new Error("Missing FOOTBALL_DATA_API_KEY, UPSTASH_REDIS_REST_URL, or UPSTASH_REDIS_REST_TOKEN");
   }
 
+  const cliIds = process.argv.slice(2).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const fixtures = cliIds.length > 0 ? cliIds : SEEDED_FIXTURES;
+
   const redis = new Redis({ url: redisUrl, token: redisToken });
-  console.log("fixtureId | teams | lookup | tsdbId | status & score");
+  console.log("fixtureId | teams | lookup | externalId | status & score");
   console.log("---|---|---|---|---");
 
-  for (let i = 0; i < SEEDED_FIXTURES.length; i++) {
+  for (let i = 0; i < fixtures.length; i++) {
     if (i > 0) await sleep(7_000);
-    const id = SEEDED_FIXTURES[i]!;
+    const id = fixtures[i]!;
     const fd = await fetchFootballDataMatch(id, footballDataKey);
     const date = (fd.utcDate ?? "").slice(0, 10);
     const home = fd.homeTeam?.shortName || fd.homeTeam?.name || "";
@@ -133,7 +191,16 @@ async function main() {
 
     const { event, via } = await findInTsdb(tsdbKey, home, away, date, compCode);
     if (!event?.idEvent) {
-      console.log(`${id} | ${home} vs ${away} | none | - | UNMATCHED`);
+      const espn = await findInEspn(home, away, date, compCode);
+      if (espn) {
+        await redis.set(
+          `huginn:espnmap:${id}`,
+          JSON.stringify({ league: espn.league, eventId: espn.eventId, date: date.replace(/-/g, "") }),
+        );
+        console.log(`${id} | ${home} vs ${away} | espn:${espn.league} | ${espn.eventId} | ${espn.status} (${espn.score})`);
+      } else {
+        console.log(`${id} | ${home} vs ${away} | none | - | UNMATCHED`);
+      }
       continue;
     }
 

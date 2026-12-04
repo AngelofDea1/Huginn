@@ -330,6 +330,67 @@ async function fetchApiFootballScore(fixtureId: number): Promise<SourceScore> {
   }
 }
 
+const ESPN_FINISHED_STATUSES = new Set([
+  'STATUS_FULL_TIME',
+  'STATUS_FINAL_AET',
+  'STATUS_FINAL_PEN',
+]);
+
+export function parseEspnEventScore(
+  ev: {
+    status?: { type?: { name?: string } };
+    competitions?: Array<{
+      competitors?: Array<{ homeAway?: string; score?: string }>;
+    }>;
+  } | null | undefined,
+  fetchedAt: number = Date.now(),
+): ProviderScore {
+  const statusName = ev?.status?.type?.name ?? '';
+  const finished = ESPN_FINISHED_STATUSES.has(statusName);
+  const competitors = ev?.competitions?.[0]?.competitors ?? [];
+  const home = competitors.find((c) => c.homeAway === 'home');
+  const away = competitors.find((c) => c.homeAway === 'away');
+  return {
+    source: 'espn',
+    homeScore: Number(home?.score ?? 0),
+    awayScore: Number(away?.score ?? 0),
+    finished,
+    status: statusName || undefined,
+    fetchedAt,
+  };
+}
+
+export async function fetchEspnScore(
+  league: string,
+  eventId: string,
+  dateYyyymmdd?: string,
+): Promise<ProviderScore> {
+  const fetchedAt = Date.now();
+  try {
+    const qs = dateYyyymmdd ? `?dates=${encodeURIComponent(dateYyyymmdd)}` : '';
+    const res = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league)}/scoreboard${qs}`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    if (!res.ok) {
+      return { source: 'espn', homeScore: 0, awayScore: 0, finished: false, fetchedAt };
+    }
+    const data = (await res.json()) as {
+      events?: Array<{
+        id?: string;
+        status?: { type?: { name?: string } };
+        competitions?: Array<{
+          competitors?: Array<{ homeAway?: string; score?: string }>;
+        }>;
+      }>;
+    };
+    const ev = (data.events ?? []).find((e) => String(e.id) === String(eventId));
+    return parseEspnEventScore(ev, fetchedAt);
+  } catch {
+    return { source: 'espn', homeScore: 0, awayScore: 0, finished: false, fetchedAt };
+  }
+}
+
 export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps> {
   const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
   const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
@@ -409,13 +470,24 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       const tsdbId = redis
         ? await redis.get<number>(`huginn:fixturemap:${fixtureId}`).catch(() => null)
         : null;
-      if (!tsdbId) {
-        console.warn(`[resolver] warning: no huginn:fixturemap:${fixtureId} mapping found in Redis`);
+      if (tsdbId) {
+        return [fd, await fetchTheSportsDbScore(Number(tsdbId))];
       }
-      const second = tsdbId
-        ? await fetchTheSportsDbScore(Number(tsdbId))
-        : await fetchApiFootballScore(fixtureId);
-      return [fd, second];
+
+      const espnRaw = redis
+        ? await redis.get<string | { league: string; eventId: string; date?: string }>(`huginn:espnmap:${fixtureId}`).catch(() => null)
+        : null;
+      if (espnRaw) {
+        const espn = typeof espnRaw === 'string'
+          ? (JSON.parse(espnRaw) as { league: string; eventId: string; date?: string })
+          : espnRaw;
+        if (espn?.league && espn?.eventId) {
+          return [fd, await fetchEspnScore(espn.league, espn.eventId, espn.date)];
+        }
+      }
+
+      console.warn(`[resolver] warning: no huginn:fixturemap:${fixtureId} or huginn:espnmap:${fixtureId} mapping found in Redis`);
+      return [fd, await fetchApiFootballScore(fixtureId)];
     },
     lockMarket: async (m) => {
       const opAddr = address(m.operatorAddress || op1Pda);
