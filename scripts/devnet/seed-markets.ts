@@ -113,7 +113,17 @@ async function main() {
     await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, {
       commitment: 'confirmed',
     });
+import { execFileSync } from 'node:child_process';
+
     console.log(`[created] marketId=${f.id} (${f.label}) pda=${marketPda} sig=${sig}`);
+  }
+
+  if (fixtures.length > 0) {
+    const ids = fixtures.map((f) => String(f.id));
+    console.log(`[seed-markets] mapping ${ids.join(', ')} to second source...`);
+    execFileSync('npx', ['tsx', 'scripts/devnet/map-fixtures.ts', ...ids], {
+      stdio: 'inherit',
+    });
   }
 }
 
