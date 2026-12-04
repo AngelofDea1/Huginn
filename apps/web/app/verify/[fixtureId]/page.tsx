@@ -65,14 +65,13 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
   const sources = sourceRows(proof.evidence);
   const settled = proof.status === 2 || proof.status === 3;
   const signatures = proof.evidence
-    ? (["lockSignature", "proposeSignature", "finalizeSignature"] as const)
+    ? (["proposeTx", "finalizeTx"] as const)
         .map((key) => ({ key, href: txLink(proof.evidence?.[key]) }))
         .filter((item): item is { key: (typeof item)["key"]; href: string } => item.href !== null)
     : [];
   const labels: Record<string, string> = {
-    lockSignature: "Lock transaction",
-    proposeSignature: "Result proposal transaction",
-    finalizeSignature: "Finalize transaction",
+    proposeTx: "Result proposal transaction",
+    finalizeTx: "Finalize transaction",
   };
 
   const rows: Array<{ label: string; value: string }> = [
