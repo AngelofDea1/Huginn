@@ -81,14 +81,14 @@ npx tsx scripts/devnet/seed-markets.ts
 
 ## Devnet Proof (Proposed Markets)
 
-| Fixture | Market PDA (Devnet Explorer) | Verification Page |
-| --- | --- | --- |
-| `558812` | [`B6EWRt...qnnpve`](https://explorer.solana.com/address/B6EWRtMEFqwhy2V58YARQX8tgPfE4XgQzFWn9Nqnnpve?cluster=devnet) | [`/verify/558812`](https://www.huginnhq.xyz/verify/558812) |
-| `565882` | [`Ez7E5q...FZHq57`](https://explorer.solana.com/address/Ez7E5qt4gxR3XRaPNzDhHA7afeb3p92xtkTHWvFZHq57?cluster=devnet) | [`/verify/565882`](https://www.huginnhq.xyz/verify/565882) |
-| `558502` | [`F1ciXA...HMWaet`](https://explorer.solana.com/address/F1ciXAa82Jg9qgeGherSTHDRz2cVqQMTRJRX2GHMWaet?cluster=devnet) | [`/verify/558502`](https://www.huginnhq.xyz/verify/558502) |
-| `559609` | [`3rr7rN...52bfCk`](https://explorer.solana.com/address/3rr7rNeJJC53Y9bg6t6nNGbBJa4qoqWWE4YiGd52bfCk?cluster=devnet) | [`/verify/559609`](https://www.huginnhq.xyz/verify/559609) |
-| `564770` | [`AHgb4a...cxbVwR`](https://explorer.solana.com/address/AHgb4ahKsLsUtYkrGBYh1PXENseBdWom9fy6r3cxbVwR?cluster=devnet) | [`/verify/564770`](https://www.huginnhq.xyz/verify/564770) |
-| `561979` | [`HRCApm...qLup2`](https://explorer.solana.com/address/HRCApmSX5gNRP4AFLsZzabNyRgvFnWgYNDUDmdBqLup2?cluster=devnet) | [`/verify/561979`](https://www.huginnhq.xyz/verify/561979) |
+| Fixture | Outcome | Propose Tx (Devnet Explorer) | Verification Page |
+| --- | --- | --- | --- |
+| `558812` | `DRAW` | [`C5YXW3...qXJz4`](https://explorer.solana.com/tx/C5YXW3HBiLzUdEDBjpxmWR9EoVMqyUF9wfiiNp7oA9aDYeUtDtYHWAAdotLMEEJUhmDwPYSAGREoTZiafqqXJz4?cluster=devnet) | [`/verify/558812`](https://www.huginnhq.xyz/verify/558812) |
+| `565882` | `HOME` | [`BhJghL...aZ4CA`](https://explorer.solana.com/tx/BhJghLMSfkZh5ynYXKXdJirTAUojHDgy8YH1Y2HaSVadrnXoa24jbFdocpjvjpYLXq6AngkpNCeyrFMJEBaZ4CA?cluster=devnet) | [`/verify/565882`](https://www.huginnhq.xyz/verify/565882) |
+| `558502` | `HOME` | [`2dgBvt...uNA32`](https://explorer.solana.com/tx/2dgBvtLgDac3a8jdqr9BvksEywYKcfCppbatGX4MKL3MZD6LaNCzFXLjrznhVXB4GTxKf1w2wtdafBHbHTTuNA32?cluster=devnet) | [`/verify/558502`](https://www.huginnhq.xyz/verify/558502) |
+| `559609` | `AWAY` | [`UJb47H...djgU3`](https://explorer.solana.com/tx/UJb47H2TMR7Yb6NUj85jydpcfBZSBWiDjAKEG6DSpn3EJg5Drk5z2XyENFTrwqhbMRHJZ1UJwjwvMrXNNtdjgU3?cluster=devnet) | [`/verify/559609`](https://www.huginnhq.xyz/verify/559609) |
+| `564770` | `DRAW` | [`4zG8te...mChX`](https://explorer.solana.com/tx/4zG8tePrcZYAEYyKhJkVTaXPLuCjc5eDW8VtsPuwEHCCPfBxmMbdDC5NHTZ2hs9uFAdpfbkFvQbn1tSmvYRcmChX?cluster=devnet) | [`/verify/564770`](https://www.huginnhq.xyz/verify/564770) |
+| `561979` | `DRAW` | [`5RhVjt...gb2WQ`](https://explorer.solana.com/tx/5RhVjtPn8zPVK4JsavzAk7zs58i2h2kVv5ykQd2Hn5JXtuNpuTVHz6sof84aMD37qLm1ef6f8VbJZyAWzLBgb2WQ?cluster=devnet) | [`/verify/561979`](https://www.huginnhq.xyz/verify/561979) |
 
 ## Trust model and limits
 
