@@ -503,6 +503,7 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       const current = await fetchMaybeMarket(rpc, mktAddr);
       if (current.exists && current.data.status !== 1) return 'already-proposed';
       const ix = getProposeResultInstruction({
+        config: configPda,
         operator: opAddr,
         market: mktAddr,
         resolver,
