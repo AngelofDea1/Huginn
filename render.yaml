@@ -1,0 +1,156 @@
+services:
+  - type: web
+    name: huginn-web
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build:web
+    startCommand: npm run start --workspace=@huginn/web
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: HUGINN_WEB_URL
+        value: https://huginn-web-xyx1.onrender.com
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_SESSION_SECRET
+        sync: false
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+
+      - key: ADMIN_SECRET
+        sync: false
+      - key: CHAT_KEY_SECRET
+        sync: false
+      - key: RELAYER_URL
+        sync: false
+      - key: API_FOOTBALL_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: NEXT_PUBLIC_DISCORD_INVITE_URL
+        sync: false
+
+  - type: web
+    name: huginn-telegram
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/telegram-adapter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_PROFILE_API_URL
+        value: https://huginn-web-xyx1.onrender.com
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+
+  - type: web
+    name: huginn-discord
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/discord-adapter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: DISCORD_APPLICATION_ID
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_PROFILE_API_URL
+        value: https://huginn-web-xyx1.onrender.com
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+
+  - type: web
+    name: huginn-relayer
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/relayer
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: HUGINN_INTERNAL_API_TOKEN
+        sync: false
+      - key: CHAT_KEY_SECRET
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+
+      - key: FAUCET_KEYPAIR
+        sync: false
+      - key: HUGINN_USDC_MINT
+        sync: false
+
+  - type: web
+    name: huginn-resolver
+    runtime: node
+    branch: main
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@huginn/resolver
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: API_FOOTBALL_KEY
+        sync: false
+      - key: FOOTBALL_DATA_API_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+
+  - type: cron
+    name: huginn-seed-markets
+    runtime: node
+    branch: main
+    schedule: "0 6 * * *"
+    buildCommand: npm ci
+    startCommand: npx tsx scripts/devnet/seed-markets.ts
+    envVars:
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: FOOTBALL_DATA_API_KEY
+        sync: false
+      - key: RESOLVER_KEYPAIR
+        sync: false

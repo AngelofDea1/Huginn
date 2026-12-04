@@ -1,0 +1,10 @@
+{
+  "name": "@huginn/resolver",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/worker.ts",
+    "test": "tsx --test test/*.test.ts"
+  }
+}

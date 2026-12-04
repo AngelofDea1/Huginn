@@ -1,0 +1,76 @@
+# UI checklist
+
+Base: http://localhost:3100
+
+| Page | Size | Result | Problems |
+| --- | --- | --- | --- |
+| / | 360x780 | PASS |  |
+| /markets | 360x780 | PASS |  |
+| /live | 360x780 | PASS |  |
+| /portfolio | 360x780 | PASS |  |
+| /for-markets | 360x780 | PASS |  |
+| /legal | 360x780 | PASS |  |
+| /this-page-does-not-exist | 360x780 | PASS |  |
+| / | 390x844 | PASS |  |
+| /markets | 390x844 | PASS |  |
+| /live | 390x844 | PASS |  |
+| /portfolio | 390x844 | PASS |  |
+| /for-markets | 390x844 | PASS |  |
+| /legal | 390x844 | PASS |  |
+| /this-page-does-not-exist | 390x844 | PASS |  |
+| / | 430x932 | PASS |  |
+| /markets | 430x932 | PASS |  |
+| /live | 430x932 | PASS |  |
+| /portfolio | 430x932 | PASS |  |
+| /for-markets | 430x932 | PASS |  |
+| /legal | 430x932 | PASS |  |
+| /this-page-does-not-exist | 430x932 | PASS |  |
+| / | 844x390 | PASS |  |
+| /markets | 844x390 | PASS |  |
+| /live | 844x390 | PASS |  |
+| /portfolio | 844x390 | PASS |  |
+| /for-markets | 844x390 | PASS |  |
+| /legal | 844x390 | PASS |  |
+| /this-page-does-not-exist | 844x390 | PASS |  |
+| / | 768x1024 | PASS |  |
+| /markets | 768x1024 | PASS |  |
+| /live | 768x1024 | PASS |  |
+| /portfolio | 768x1024 | PASS |  |
+| /for-markets | 768x1024 | PASS |  |
+| /legal | 768x1024 | PASS |  |
+| /this-page-does-not-exist | 768x1024 | PASS |  |
+| / | 834x1194 | PASS |  |
+| /markets | 834x1194 | PASS |  |
+| /live | 834x1194 | PASS |  |
+| /portfolio | 834x1194 | PASS |  |
+| /for-markets | 834x1194 | PASS |  |
+| /legal | 834x1194 | PASS |  |
+| /this-page-does-not-exist | 834x1194 | PASS |  |
+| / | 1024x768 | PASS |  |
+| /markets | 1024x768 | PASS |  |
+| /live | 1024x768 | PASS |  |
+| /portfolio | 1024x768 | PASS |  |
+| /for-markets | 1024x768 | PASS |  |
+| /legal | 1024x768 | PASS |  |
+| /this-page-does-not-exist | 1024x768 | PASS |  |
+| / | 1280x800 | PASS |  |
+| /markets | 1280x800 | PASS |  |
+| /live | 1280x800 | PASS |  |
+| /portfolio | 1280x800 | PASS |  |
+| /for-markets | 1280x800 | PASS |  |
+| /legal | 1280x800 | PASS |  |
+| /this-page-does-not-exist | 1280x800 | PASS |  |
+| / | 1440x900 | PASS |  |
+| /markets | 1440x900 | PASS |  |
+| /live | 1440x900 | PASS |  |
+| /portfolio | 1440x900 | PASS |  |
+| /for-markets | 1440x900 | PASS |  |
+| /legal | 1440x900 | PASS |  |
+| /this-page-does-not-exist | 1440x900 | PASS |  |
+| / | 1920x1080 | PASS |  |
+| /markets | 1920x1080 | PASS |  |
+| /live | 1920x1080 | PASS |  |
+| /portfolio | 1920x1080 | PASS |  |
+| /for-markets | 1920x1080 | PASS |  |
+| /legal | 1920x1080 | PASS |  |
+| /this-page-does-not-exist | 1920x1080 | PASS |  |

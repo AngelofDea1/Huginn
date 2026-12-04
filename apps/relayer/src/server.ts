@@ -1,0 +1,349 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import {
+  address,
+  appendTransactionMessageInstructions,
+  createKeyPairSignerFromBytes,
+  createSolanaRpc,
+  createSolanaRpcSubscriptions,
+  createTransactionMessage,
+  getSignatureFromTransaction,
+  pipe,
+  sendAndConfirmTransactionFactory,
+  setTransactionMessageFeePayerSigner,
+  setTransactionMessageLifetimeUsingBlockhash,
+  signTransactionMessageWithSigners,
+} from '@solana/kit';
+import {
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstructionAsync,
+  getMintToInstruction,
+  TOKEN_PROGRAM_ADDRESS,
+} from '@solana-program/token';
+import {
+  findMarketPda,
+  findOperatorPda,
+  findUserVaultPda,
+  findPositionPda,
+  getPlaceBetInstructionAsync,
+} from '@huginn/chain-client';
+import { Redis } from '@upstash/redis';
+import { decryptChatKey } from '../../../packages/core/src/chatKeyCrypto.ts';
+
+export interface RelayerBetRequest {
+  userId: string;
+  platform: 'telegram' | 'discord' | 'whatsapp';
+  wallet?: string;
+  operatorId?: string;
+  marketId: string;
+  outcome: 'HOME' | 'DRAW' | 'AWAY';
+  amount: number;
+  kickoffAt?: number;
+  idempotencyKey: string;
+}
+
+export interface RelayerOptions {
+  internalToken?: string;
+  rateLimitMax?: number;
+  rateLimitWindowMs?: number;
+  now?: () => number;
+  submitBet?: (req: RelayerBetRequest) => Promise<{ signature: string }>;
+  mintTestUsdc?: (wallet: string) => Promise<{ signature: string; amount: string }>;
+}
+
+function safeBearerMatch(authHeader: string, expectedToken: string): boolean {
+  const prefix = 'Bearer ';
+  if (!authHeader.startsWith(prefix)) return false;
+  const provided = Buffer.from(authHeader.slice(prefix.length));
+  const expected = Buffer.from(expectedToken);
+  if (provided.length !== expected.length) return false;
+  return crypto.timingSafeEqual(provided, expected);
+}
+
+export function mapProgramError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes('MarketClosed') || msg.includes('MarketLocked')) {
+    return 'Betting is closed for this match.';
+  }
+  if (msg.includes('NotLinked')) {
+    return 'Link your wallet first. Open Portfolio on the website and connect this chat.';
+  }
+  if (msg.includes('BetTooSmall')) {
+    return 'Minimum bet is 1 USDC.';
+  }
+  if (msg.includes('ExceedsCap') || msg.includes('DailyCap')) {
+    return 'Bet exceeds your chat key limit.';
+  }
+  if (msg.includes('InsufficientBalance')) {
+    return 'Insufficient vault balance. Deposit test USDC on the Portfolio page.';
+  }
+  if (msg.includes('KeyExpired') || msg.includes('InvalidAuthority')) {
+    return 'Chat key expired or revoked. Set a new one on the Portfolio page.';
+  }
+  return 'Bet could not be submitted. Please try again.';
+}
+
+
+const FAUCET_AMOUNT_BASE_UNITS = 100n * 1_000_000n;
+const FAUCET_COOLDOWN_SECONDS = 24 * 60 * 60;
+
+/** Mints 100 test USDC to a wallet once per day. Devnet only. */
+export async function mintTestUsdc(walletValue: string): Promise<{ signature: string; amount: string }> {
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+  const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
+  const mint = address(process.env.HUGINN_USDC_MINT || 'EjeoFaZmrS7kkx4NvSHToDx8oZ9fx1mn4VARPg2qZhUH');
+  const raw = process.env.FAUCET_KEYPAIR;
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!raw || !redisUrl || !redisToken) throw new Error('Faucet is not configured');
+
+  const owner = address(walletValue);
+  const redis = new Redis({ url: redisUrl, token: redisToken });
+  const claimed = await redis.set(`huginn:faucet:${owner}`, '1', { nx: true, ex: FAUCET_COOLDOWN_SECONDS });
+  if (!claimed) throw new Error('FaucetCooldown');
+
+  try {
+    const secretBytes = raw.trim().startsWith('[') ? JSON.parse(raw) : JSON.parse(fs.readFileSync(raw, 'utf8'));
+    const authority = await createKeyPairSignerFromBytes(Uint8Array.from(secretBytes));
+    const [token] = await findAssociatedTokenPda({ mint, owner, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    const createAta = await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: authority, mint, owner });
+    const mintTo = getMintToInstruction({ mint, token, mintAuthority: authority, amount: FAUCET_AMOUNT_BASE_UNITS });
+
+    const rpc = createSolanaRpc(rpcUrl);
+    const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+    const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+    const tx = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(authority, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+      (m) => appendTransactionMessageInstructions([createAta, mintTo], m)
+    );
+    const signed = await signTransactionMessageWithSigners(tx);
+    await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, { commitment: 'confirmed' });
+    return { signature: String(getSignatureFromTransaction(signed)), amount: '100' };
+  } catch (err) {
+    await redis.del(`huginn:faucet:${owner}`);
+    throw err;
+  }
+}
+
+export function createRelayerServer(options: RelayerOptions = {}) {
+  const internalToken = options.internalToken ?? process.env.HUGINN_INTERNAL_API_TOKEN ?? '';
+  const rateLimitMax = options.rateLimitMax ?? 5;
+  const rateLimitWindowMs = options.rateLimitWindowMs ?? 60_000;
+  const now = options.now ?? (() => Date.now());
+  const userHits = new Map<string, number[]>();
+  const idempotencyCache = new Map<string, { signature: string }>();
+
+  const submitBet =
+    options.submitBet ??
+    (async (bet: RelayerBetRequest) => {
+      const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+      const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
+      const usdcMint = address(
+        process.env.HUGINN_USDC_MINT || 'EjeoFaZmrS7kkx4NvSHToDx8oZ9fx1mn4VARPg2qZhUH'
+      );
+      const relayerKeypairRaw = process.env.RELAYER_KEYPAIR;
+      const chatKeySecret = process.env.CHAT_KEY_SECRET;
+      const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+      const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+      if (!relayerKeypairRaw || !chatKeySecret || !redisUrl || !redisToken) {
+        throw new Error('Relayer RPC submission not configured');
+      }
+
+      const secretBytes = relayerKeypairRaw.trim().startsWith('[')
+        ? JSON.parse(relayerKeypairRaw)
+        : JSON.parse(fs.readFileSync(relayerKeypairRaw, 'utf8'));
+      const payer = await createKeyPairSignerFromBytes(Uint8Array.from(secretBytes));
+
+      const redis = new Redis({ url: redisUrl, token: redisToken });
+      const walletAddress =
+        bet.wallet ??
+        (await redis.get<string>(`huginn:profile:identity:${bet.platform}:${bet.userId}`));
+      if (!walletAddress) {
+        throw new Error('NotLinked');
+      }
+      const encryptedChatKey = await redis.get<string>(`huginn:chat_key:${walletAddress}`);
+      if (!encryptedChatKey) {
+        throw new Error('KeyExpired');
+      }
+      const chatKeyBytes = JSON.parse(decryptChatKey(encryptedChatKey, chatKeySecret));
+      const actor = await createKeyPairSignerFromBytes(Uint8Array.from(chatKeyBytes));
+
+      const [operator] = await findOperatorPda({ operatorId: BigInt(1) });
+      const [market] = await findMarketPda({ operator, marketId: BigInt(bet.marketId) });
+      const owner = address(walletAddress);
+      const [userVault] = await findUserVaultPda({ owner });
+      const [userVaultTokenAccount] = await findAssociatedTokenPda({
+        mint: usdcMint,
+        owner: userVault,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      });
+      const [marketTokenAccount] = await findAssociatedTokenPda({
+        mint: usdcMint,
+        owner: market,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      });
+
+      const [position] = await findPositionPda({ market, owner });
+      const outcomeIndex = bet.outcome === 'HOME' ? 0 : bet.outcome === 'DRAW' ? 1 : 2;
+      const amountBaseUnits = BigInt(Math.round(bet.amount * 1_000_000));
+
+      const ix = await getPlaceBetInstructionAsync({
+        actor,
+        payer,
+        market,
+        userVault,
+        userVaultTokenAccount,
+        marketTokenAccount,
+        position,
+        usdcMint,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+        marketId: BigInt(bet.marketId),
+        outcome: outcomeIndex,
+        amount: amountBaseUnits,
+      });
+
+      const rpc = createSolanaRpc(rpcUrl);
+      const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+      const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+      const tx = pipe(
+        createTransactionMessage({ version: 0 }),
+        (m) => setTransactionMessageFeePayerSigner(payer, m),
+        (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+        (m) => appendTransactionMessageInstructions([ix], m)
+      );
+      const signed = await signTransactionMessageWithSigners(tx);
+      const signature = getSignatureFromTransaction(signed);
+      await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, {
+        commitment: 'confirmed',
+      });
+      return { signature: String(signature) };
+    });
+
+  return http.createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && req.url === '/faucet') {
+      if (!internalToken || !safeBearerMatch(req.headers.authorization ?? '', internalToken)) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      try {
+        const { wallet } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { wallet?: string };
+        if (!wallet || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid wallet address.' }));
+          return;
+        }
+        const result = await (options.mintTestUsdc ?? mintTestUsdc)(wallet);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...result }));
+      } catch (err) {
+        const cooldown = err instanceof Error && err.message === 'FaucetCooldown';
+        res.writeHead(cooldown ? 429 : 400, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            error: cooldown
+              ? 'You already received test USDC today. Try again in 24 hours.'
+              : 'The faucet could not send test USDC right now.',
+          })
+        );
+      }
+      return;
+    }
+
+    if (req.method !== 'POST' || req.url !== '/bets') {
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
+    if (!internalToken) {
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'HUGINN_INTERNAL_API_TOKEN is not configured' }));
+      return;
+    }
+
+    const auth = req.headers.authorization ?? '';
+    if (!safeBearerMatch(auth, internalToken)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    let body: RelayerBetRequest;
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid JSON' }));
+      return;
+    }
+
+    if (
+      !body.userId ||
+      !body.marketId ||
+      !body.idempotencyKey ||
+      !['HOME', 'DRAW', 'AWAY'].includes(body.outcome) ||
+      typeof body.amount !== 'number' ||
+      body.amount < 1
+    ) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid bet request' }));
+      return;
+    }
+
+    const cached = idempotencyCache.get(body.idempotencyKey);
+    if (cached) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, signature: cached.signature, deduplicated: true }));
+      return;
+    }
+
+    if (typeof body.kickoffAt === 'number' && Math.floor(now() / 1000) >= body.kickoffAt) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Betting is closed for this match.' }));
+      return;
+    }
+
+    const windowStart = now() - rateLimitWindowMs;
+    const recent = (userHits.get(body.userId) ?? []).filter((t) => t > windowStart);
+    if (recent.length >= rateLimitMax) {
+      res.writeHead(429, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Rate limit exceeded' }));
+      return;
+    }
+    recent.push(now());
+    userHits.set(body.userId, recent);
+
+    try {
+      const result = await submitBet(body);
+      idempotencyCache.set(body.idempotencyKey, result);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, signature: result.signature }));
+    } catch (err) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: mapProgramError(err) }));
+    }
+  });
+}
+
+if (process.argv[1]?.endsWith('server.ts')) {
+  const port = Number(process.env.PORT || 3001);
+  const server = createRelayerServer();
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`Huginn relayer listening on port ${port}`);
+  });
+}
