@@ -5,8 +5,7 @@ All notable changes to the Huginn project will be documented in this file.
 ## [Unreleased]
 ### Added
 - Initial setup for the Next.js frontend web dashboard.
-- Initial setup for the WhatsApp bot backend using football data and Groq LLM integration.
-- ElevenLabs TTS voice notes support in the WhatsApp bot.
+- Initial setup for the chat bot backend using football data and Groq LLM integration.
 - Base project documentation, including README, CHANGELOG, PREVIEW, and architectural DOCUMENTATION.
 
 ### Changed

@@ -33,7 +33,7 @@ import { decryptChatKey } from '../../../packages/core/src/chatKeyCrypto.ts';
 
 export interface RelayerBetRequest {
   userId: string;
-  platform: 'telegram' | 'discord' | 'whatsapp';
+  platform: 'telegram' | 'discord';
   wallet?: string;
   operatorId?: string;
   marketId: string;
@@ -249,15 +249,32 @@ export function createRelayerServer(options: RelayerOptions = {}) {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true, ...result }));
       } catch (err) {
-        const cooldown = err instanceof Error && err.message === 'FaucetCooldown';
-        res.writeHead(cooldown ? 429 : 400, { 'content-type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            error: cooldown
-              ? 'You already received test USDC today. Try again in 24 hours.'
-              : 'The faucet could not send test USDC right now.',
-          })
-        );
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[relayer] /faucet failed:', message);
+
+        if (message === 'FaucetCooldown') {
+          res.writeHead(429, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'You already received test USDC today. Try again in 24 hours.' }));
+          return;
+        }
+        if (err instanceof SyntaxError) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid JSON request body.' }));
+          return;
+        }
+        if (/empty|insufficient/i.test(message)) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'The test USDC faucet is temporarily empty.' }));
+          return;
+        }
+        if (/misconfigured|not configured|missing/i.test(message)) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'The test USDC faucet is not configured.' }));
+          return;
+        }
+
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'The faucet could not send test USDC right now.' }));
       }
       return;
     }

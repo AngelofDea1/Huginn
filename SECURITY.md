@@ -9,7 +9,9 @@ Do not open public issues for security vulnerabilities. Contact the maintainers 
 - Devnet and test USDC only; no mainnet keys or endpoints are configured.
 
 ## Protected Admin Endpoints
-In `packages/adapters/whatsapp`, the following endpoints require `Authorization: Bearer <ADMIN_SECRET>` and fail closed with `503` when `ADMIN_SECRET` is unset or `401` when unauthorized:
+## Admin and internal endpoints
+
+Internal endpoints require `Authorization: Bearer <HUGINN_INTERNAL_API_TOKEN>` and fail closed when unconfigured or unauthorized.
 - `GET /qr`
 - `GET /api/qr-status`
 - `GET /api/qr-data`

@@ -23,7 +23,7 @@ Huginn is building a chat-first interface for multiple Solana prediction markets
 - `/link` verifies a one-time wallet message for a chat-link request.
 - `/verify/demo` is an evidence-page preview without a market result or settlement transaction.
 
-Telegram and Discord adapters include private wallet-link/profile interactions and a web link for wallet-confirmed market actions. WhatsApp remains a separate football-alert service. The new web app no longer proxies the retired browser chat endpoints.
+Telegram and Discord adapters include private wallet-link/profile interactions and a web link for wallet-confirmed market actions. The web app serves the live markets, portfolio, and verification pages.
 
 ## Connector proposal
 

@@ -17,4 +17,4 @@ Huginn is building a shared chat interface for independent Solana prediction mar
 
 The Playground is local only. External market connectors, the connector SDK, and partner onboarding are not implemented. The Anchor program has not been deployed or initialized on devnet, so the wallet transaction prototype cannot access a live market. Telegram and Discord chat links do not make those missing market systems live.
 
-The existing WhatsApp football-alert service remains separate. It has not been replaced by the web preview.
+The web preview is separate from the live Telegram and Discord bot services.

@@ -122,13 +122,27 @@ export async function handleTelegramUpdate(
       }
     }
   } else if (command === "portfolio") {
-    reply = profileApiUrl
-      ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-      : "Open /account on the Huginn website to view your portfolio.";
+    if (options.fetchPositions) {
+      const positions = await options.fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
+      reply = positions.length
+        ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
+        : "You have no open positions yet.";
+    } else {
+      reply = profileApiUrl
+        ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+        : "Open /account on the Huginn website to view your portfolio.";
+    }
   } else if (command === "claim") {
-    reply = profileApiUrl
-      ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-      : "Open /account on the Huginn website to claim winnings.";
+    if (options.claimWinnings) {
+      const result = await options.claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: args[0] });
+      reply = result.claimedUsdc
+        ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
+        : result.message || "No claimable winnings found.";
+    } else {
+      reply = profileApiUrl
+        ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+        : "Open /account on the Huginn website to claim winnings.";
+    }
   } else if (command === "alerts") {
     reply = profileApiUrl
       ? `Manage your live goal, red card, and quiet-hours preferences:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`

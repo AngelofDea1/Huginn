@@ -1,6 +1,6 @@
 import type { WalletPosition } from './connectors/types.ts';
 
-export type ChatPlatform = 'telegram' | 'discord' | 'whatsapp';
+export type ChatPlatform = 'telegram' | 'discord';
 
 export interface HuginnProfile {
   wallet: string;

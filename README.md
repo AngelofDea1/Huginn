@@ -13,12 +13,12 @@ Markets are pari-mutuel pools: winners split the pool, so a new market opens wit
 
 ## What is new in this hackathon
 
-This repository began on 29 July 2026 as a small WhatsApp football alert bot. Everything below was built during the hackathon week (the first workspace commit is dated 2 December 2026):
+What Huginn includes:
 
 - Anchor program with multi-operator markets, user vaults, delegated chat keys with per-bet and daily caps, and permissionless claim and refund.
 - Relayer that submits bets for chat users, with auth, idempotency and pre-kickoff checks.
 - Resolver that locks, proposes and finalizes markets using two independent result sources.
-- Telegram and Discord adapters (WhatsApp was removed).
+- Telegram and Discord adapters.
 - Website: Markets, Live, Portfolio, For markets, and a public verify page per market.
 - Website-initiated chat linking with a short code, chat key setup, and a test USDC faucet.
 
@@ -78,10 +78,6 @@ Seed markets from upcoming fixtures (needs `FOOTBALL_DATA_API_KEY` and the opera
 ```bash
 npx tsx scripts/devnet/seed-markets.ts
 ```
-
-## Group Predictions
-
-Communities on Discord, Telegram, and the web can create custom predictions, place bets, and resolve outcomes using the shared engine in `packages/core/src/group-predictions.ts` and the `/api/huginn/group-predictions` endpoint (`GET`, `POST`, `PATCH`). Unlinked users are directed to a one-time `/link` URL to connect their wallet before betting.
 
 ## Trust model and limits
 

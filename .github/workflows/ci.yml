@@ -17,3 +17,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run check
+      - run: npm test --workspace=@huginn/resolver
+      - run: npm test --workspace=@huginn/relayer
+      - run: npm run build:web

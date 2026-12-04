@@ -1,0 +1,34 @@
+From fe1dfc91081e4e683ca982f02a50762704013e2c Mon Sep 17 00:00:00 2001
+From: Biafgi <angelofmight12@gmail.com>
+Date: Fri, 4 Dec 2026 23:45:28 +0100
+Subject: [PATCH] Verify page: read the resolver's real transaction fields
+
+---
+ apps/web/app/verify/[fixtureId]/page.tsx | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/apps/web/app/verify/[fixtureId]/page.tsx b/apps/web/app/verify/[fixtureId]/page.tsx
+index d2b3a1b..8158d69 100644
+--- a/apps/web/app/verify/[fixtureId]/page.tsx
++++ b/apps/web/app/verify/[fixtureId]/page.tsx
+@@ -65,14 +65,13 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
+   const sources = sourceRows(proof.evidence);
+   const settled = proof.status === 2 || proof.status === 3;
+   const signatures = proof.evidence
+-    ? (["lockSignature", "proposeSignature", "finalizeSignature"] as const)
++    ? (["proposeTx", "finalizeTx"] as const)
+         .map((key) => ({ key, href: txLink(proof.evidence?.[key]) }))
+         .filter((item): item is { key: (typeof item)["key"]; href: string } => item.href !== null)
+     : [];
+   const labels: Record<string, string> = {
+-    lockSignature: "Lock transaction",
+-    proposeSignature: "Result proposal transaction",
+-    finalizeSignature: "Finalize transaction",
++    proposeTx: "Result proposal transaction",
++    finalizeTx: "Finalize transaction",
+   };
+ 
+   const rows: Array<{ label: string; value: string }> = [
+-- 
+2.43.0
+

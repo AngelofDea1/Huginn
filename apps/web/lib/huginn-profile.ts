@@ -20,7 +20,7 @@ export const profileDefaults = {
 } as const;
 
 export type ProfilePreferences = {
-  channels: Array<"Telegram" | "Discord" | "WhatsApp">;
+  channels: Array<"Telegram" | "Discord">;
   teams: string[];
   eventTypes: Array<"Market status changes" | "Live match events" | "Market resolution">;
   chatScope: "Direct messages" | "Groups" | "Both";
@@ -143,7 +143,7 @@ function getWebDomain() {
 export function parseProfilePreferences(value: unknown): ProfilePreferences | null {
   if (!value || typeof value !== "object") return null;
   const input = value as Record<string, unknown>;
-  const channels = ["Telegram", "Discord", "WhatsApp"];
+  const channels = ["Telegram", "Discord"];
   const eventTypes = ["Market status changes", "Live match events", "Market resolution"];
   const scopes = ["Direct messages", "Groups", "Both"];
   const responseStyles = ["Concise", "Balanced", "Detailed"];

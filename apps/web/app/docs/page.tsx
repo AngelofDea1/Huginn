@@ -74,32 +74,6 @@ export default function DocsPage() {
               </Link>
             </div>
           </section>
-
-          <section className="flex flex-col justify-between rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <div>
-              <h2 className="text-xl font-semibold text-foreground">Group Predictions API</h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                Communities on Discord, Telegram, and the web can create custom predictions, place bets, and resolve outcomes via{" "}
-                <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/api/huginn/group-predictions</code>. Unlinked users are
-                automatically directed to a one-time <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/link</code> URL to
-                connect their wallet before betting.
-              </p>
-              <dl className="mt-5 space-y-4 text-sm">
-                <div>
-                  <dt className="font-mono text-primary">GET /api/huginn/group-predictions</dt>
-                  <dd className="mt-1 text-muted-foreground">List recent predictions or fetch one by <code className="text-foreground">?id=</code>.</dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-primary">POST /api/huginn/group-predictions</dt>
-                  <dd className="mt-1 text-muted-foreground">Create a prediction (wallet-authenticated, rate-limited).</dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-primary">PATCH /api/huginn/group-predictions</dt>
-                  <dd className="mt-1 text-muted-foreground">Place a bet (<code className="text-foreground">action: &quot;bet&quot;</code>) or resolve (<code className="text-foreground">action: &quot;resolve&quot;</code>, creator-only).</dd>
-                </div>
-              </dl>
-            </div>
-          </section>
         </div>
       </div>
       <FooterSection />
