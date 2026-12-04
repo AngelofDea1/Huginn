@@ -85,7 +85,29 @@ export async function buildCommandReply(
       throw new Error("Huginn profile lookup is temporarily unavailable", { cause: error });
     }
   }
-  if (command === "portfolio" || command === "claim" || command === "alerts") {
+  if (command === "portfolio") {
+    if (options.fetchPositions) {
+      const positions = await options.fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
+      return positions.length
+        ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
+        : "You have no open positions yet.";
+    }
+    return profileApiUrl
+      ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /account on the Huginn website.";
+  }
+  if (command === "claim") {
+    if (options.claimWinnings) {
+      const result = await options.claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
+      return result.claimedUsdc
+        ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
+        : result.message || "No claimable winnings found.";
+    }
+    return profileApiUrl
+      ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /account on the Huginn website.";
+  }
+  if (command === "alerts") {
     return profileApiUrl
       ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website.";

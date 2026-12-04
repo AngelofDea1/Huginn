@@ -409,6 +409,9 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       const tsdbId = redis
         ? await redis.get<number>(`huginn:fixturemap:${fixtureId}`).catch(() => null)
         : null;
+      if (!tsdbId) {
+        console.warn(`[resolver] warning: no huginn:fixturemap:${fixtureId} mapping found in Redis`);
+      }
       const second = tsdbId
         ? await fetchTheSportsDbScore(Number(tsdbId))
         : await fetchApiFootballScore(fixtureId);
