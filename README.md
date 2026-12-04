@@ -79,6 +79,17 @@ Seed markets from upcoming fixtures (needs `FOOTBALL_DATA_API_KEY` and the opera
 npx tsx scripts/devnet/seed-markets.ts
 ```
 
+## Devnet Proof (Proposed Markets)
+
+| Fixture | Market PDA (Devnet Explorer) | Verification Page |
+| --- | --- | --- |
+| `558812` | [`B6EWRt...qnnpve`](https://explorer.solana.com/address/B6EWRtMEFqwhy2V58YARQX8tgPfE4XgQzFWn9Nqnnpve?cluster=devnet) | [`/verify/558812`](https://www.huginnhq.xyz/verify/558812) |
+| `565882` | [`Ez7E5q...FZHq57`](https://explorer.solana.com/address/Ez7E5qt4gxR3XRaPNzDhHA7afeb3p92xtkTHWvFZHq57?cluster=devnet) | [`/verify/565882`](https://www.huginnhq.xyz/verify/565882) |
+| `558502` | [`F1ciXA...HMWaet`](https://explorer.solana.com/address/F1ciXAa82Jg9qgeGherSTHDRz2cVqQMTRJRX2GHMWaet?cluster=devnet) | [`/verify/558502`](https://www.huginnhq.xyz/verify/558502) |
+| `559609` | [`3rr7rN...52bfCk`](https://explorer.solana.com/address/3rr7rNeJJC53Y9bg6t6nNGbBJa4qoqWWE4YiGd52bfCk?cluster=devnet) | [`/verify/559609`](https://www.huginnhq.xyz/verify/559609) |
+| `564770` | [`AHgb4a...cxbVwR`](https://explorer.solana.com/address/AHgb4ahKsLsUtYkrGBYh1PXENseBdWom9fy6r3cxbVwR?cluster=devnet) | [`/verify/564770`](https://www.huginnhq.xyz/verify/564770) |
+| `561979` | [`HRCApm...qLup2`](https://explorer.solana.com/address/HRCApmSX5gNRP4AFLsZzabNyRgvFnWgYNDUDmdBqLup2?cluster=devnet) | [`/verify/561979`](https://www.huginnhq.xyz/verify/561979) |
+
 ## Trust model and limits
 
 - Devnet and test USDC only. No mainnet keys or endpoints are configured.
