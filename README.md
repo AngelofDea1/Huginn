@@ -82,7 +82,7 @@ npx tsx scripts/devnet/seed-markets.ts
 ## Trust model and limits
 
 - Devnet and test USDC only. No mainnet keys or endpoints are configured.
-- Resolution is a trusted service, not trustless. The resolver settles only when two independent sources agree on the final score, publishes its evidence, and a dispute window runs before payouts.
+- Resolution is a trusted service, not trustless. The resolver settles only when two independent sources agree on the final score (Football-Data.org plus TheSportsDB via `huginn:fixturemap:<fixtureId>`, or ESPN's unofficial public soccer scoreboard JSON as a fallback), publishes its evidence, and a dispute window runs before payouts.
 - Chat keys are generated server side, stored encrypted with AES-256-GCM, capped per bet and per day, and can be revoked from the Portfolio page. Only the wallet owner can withdraw from a vault.
 - Free data tiers are rate limited. The site and bots read from a shared cache, never from the providers directly.
 
