@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VerifyStatusBanner } from "@/components/markets/verify-status-banner";
 import { notFound } from "next/navigation";
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
@@ -100,6 +101,16 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
           </p>
         </header>
 
+        <VerifyStatusBanner
+          status={proof.status}
+          disputeDeadlineSec={proof.disputeDeadline ?? null}
+          disputeEndLabel={
+            proof.disputeDeadline
+              ? new Date(proof.disputeDeadline * 1000).toUTCString()
+              : "Not yet"
+          }
+        />
+
         <section aria-label="On-chain record" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           <dl className="m-0 grid gap-4">
             {rows.map((row) => (
@@ -161,12 +172,18 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
           The resolver is a trusted service, not trustless. Its result and evidence are public, and there is a dispute window before payouts.
         </p>
 
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/markets"
             className="inline-flex h-12 items-center justify-center rounded-xl border border-border px-7 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
           >
             Back to markets
+          </Link>
+          <Link
+            href="/portfolio"
+            className="inline-flex h-12 items-center justify-center rounded-xl border border-border px-7 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
+          >
+            Back to portfolio
           </Link>
         </div>
       </div>
