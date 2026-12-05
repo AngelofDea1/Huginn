@@ -533,7 +533,7 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
     notifySubscribers: async (fixtureId, eventKey, message) => {
       if (!redis) return;
       const sentKey = `huginn:alerts:sent:${fixtureId}:${eventKey}`;
-      const acquired = await redis.set(sentKey, '1', 'EX', 86400, 'NX');
+      const acquired = await redis.set(sentKey, '1', { nx: true, ex: 86400 });
       if (acquired !== 'OK') return;
       const members = await redis.smembers(`huginn:alerts:sub:${fixtureId}`);
       if (!members.length) return;
