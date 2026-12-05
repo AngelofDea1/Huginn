@@ -88,7 +88,7 @@ export function BetsPanel() {
             title: named ? `${named.home} vs ${named.away}` : `Match ${market.data.fixtureId}`,
             statusCode: market.data.status,
             status: STATUS[market.data.status] ?? "Unknown",
-            claimed: false,
+            claimed: Boolean(position.settled),
             stakes: position.stakes.map(String),
           });
         }
