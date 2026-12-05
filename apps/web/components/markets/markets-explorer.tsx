@@ -22,8 +22,7 @@ type Day = "all" | "today" | "tomorrow";
 type PolyItem = { id: string; title: string; yes: number; closes: string | null; volume: number; url: string };
 
 const SOURCES: Array<{ id: Source; label: string; note: string }> = [
-  { id: "huginn", label: "Huginn", note: "Pre-match football pools. Bet here or from Telegram." },
-  { id: "polymarket", label: "Polymarket", note: "Read-only. Bets are placed on Polymarket." },
+  { id: "huginn", label: "Huginn", note: "Pre-match football pools. Bet here or from Telegram and Discord." },
 ];
 
 function dayMatch(iso: string, day: Day) {
