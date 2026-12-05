@@ -338,7 +338,7 @@ export async function handleTelegramUpdate(
               marketId,
               outcome,
               amount,
-              idempotencyKey: `tg:${message.chat.id}:${message.message_id ?? Date.now()}`,
+              idempotencyKey: `tg:${message.chat.id}:${update.callback_query?.id ?? message.message_id ?? Date.now()}`,
             }),
           });
           const data = await res.json();
