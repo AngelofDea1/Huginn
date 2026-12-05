@@ -13,15 +13,16 @@ Huginn is building a chat-first interface for multiple Solana prediction markets
 
 ## Current implementation
 
-- `/` explains the product and its two audiences.
-- `/integrations` describes the market connection flow. It does not register partners.
-- `/docs` contains a proposed connector contract, not a released SDK.
-- `/playground` is a local chat simulation. It does not call a chat API, market connector, or wallet.
-- `/markets` reads the existing first-party devnet reference market. External connectors are not active.
-- `/wallet` supports wallet identity linking and exposes the separate Anchor vault prototype. The program is not deployed to devnet.
-- `/setup` saves alert and response preferences locally and, when authenticated, to the wallet profile.
-- `/link` verifies a one-time wallet message for a chat-link request.
-- `/verify/demo` is an evidence-page preview without a market result or settlement transaction.
+- `/` explains the product and its two audiences (bettors and market operators).
+- `/markets` and `/markets/[operator]` list live devnet markets from the Huginn Anchor program and read-only Polymarket feeds.
+- `/live` displays live football fixtures and scores from the shared cache.
+- `/portfolio` supports wallet connection, test USDC vault deposits/withdrawals, devnet faucet, chat linking, capped chat key management, and active positions.
+- `/for-markets` explains how prediction market operators integrate with Huginn.
+- `/docs` documents the `MarketConnector` contract and platform architecture.
+- `/link` verifies a one-time wallet signature for a Telegram or Discord chat-link request.
+- `/account` manages linked chat identities and notification preferences.
+- `/verify/[fixtureId]` is a public evidence page showing dual-source match results and settlement transactions.
+- `/legal` provides devnet-only and prototype disclaimers.
 
 Telegram and Discord adapters include private wallet-link/profile interactions and a web link for wallet-confirmed market actions. The web app serves the live markets, portfolio, and verification pages.
 

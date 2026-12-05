@@ -5,18 +5,14 @@ Do not open public issues for security vulnerabilities. Contact the maintainers 
 
 ## Secret Management
 - Never commit `.env`, `session*`, `auth_info*`, `creds*`, or `*-keypair.json` files.
-- All production secrets (`ADMIN_SECRET`, `PUSH_SEND_SECRET`, `RESET_SECRET`, `API_FOOTBALL_API_KEY`, `HUGINN_SESSION_SECRET`, `HUGINN_INTERNAL_API_TOKEN`) are managed via Render environment variables.
+- All production secrets (`FOOTBALL_DATA_API_KEY`, `HUGINN_PROFILE_SESSION_SECRET`, `HUGINN_INTERNAL_API_TOKEN`, `UPSTASH_REDIS_REST_TOKEN`, `TELEGRAM_BOT_TOKEN`, `DISCORD_BOT_TOKEN`) are managed via Render environment variables.
 - Devnet and test USDC only; no mainnet keys or endpoints are configured.
 
-## Protected Admin Endpoints
-## Admin and internal endpoints
+## Admin and Internal Endpoints
 
-Internal endpoints require `Authorization: Bearer <HUGINN_INTERNAL_API_TOKEN>` and fail closed when unconfigured or unauthorized.
-- `GET /qr`
-- `GET /api/qr-status`
-- `GET /api/qr-data`
-- `POST /api/relink`
-- `GET /api/logs`
+Internal endpoints require `Authorization: Bearer <HUGINN_INTERNAL_API_TOKEN>` and fail closed when unconfigured or unauthorized:
+- `POST /api/huginn/profile` (and chat-adapter profile lookups)
+- `POST /bet` and `POST /claim` on `huginn-relayer`
 
 ## Dependency Audit
 Run `npm audit --omit=dev` in an online environment before release to verify production dependencies.

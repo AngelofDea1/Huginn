@@ -63,7 +63,7 @@ export function BetsPanel() {
             })
             .send(),
           fetch("/api/huginn/markets", { cache: "no-store" })
-            .then((response) => response.json() as Promise<{ markets: Array<{ address: string; home: string; away: string }> }>)
+            .then((response) => response.json() as Promise<{ markets: Array<{ address: string; fixtureId?: string; home: string; away: string }> }>)
             .catch(() => ({ markets: [] })),
         ]);
 
@@ -80,7 +80,9 @@ export function BetsPanel() {
           if (position.owner !== owner || position.stakes.every((stake) => stake === BigInt(0))) continue;
           const market = await fetchMaybeMarket(client, address(position.market));
           if (!market.exists) continue;
-          const named = names.markets.find((item) => item.address === position.market);
+          const named = names.markets.find(
+            (item) => item.address === String(position.market) || (item.fixtureId && item.fixtureId === String(market.data.fixtureId)),
+          );
           rows.push({
             key: String(account.pubkey),
             marketAddress: String(position.market),

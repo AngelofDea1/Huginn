@@ -28,10 +28,10 @@ What Huginn includes:
 | --- | --- |
 | Program on devnet, 11 Rust tests | Working |
 | Markets seeded on devnet from real fixtures (football-data.org) | Working |
-| Website: wallet connect, vault, faucet, chat linking, markets list | Built, tested by unit tests and build; live click-through still to be recorded |
-| Resolver reads markets and applies lock, propose, finalize | Built and unit tested; first settlement on a real match is pending the matches finishing |
-| Betting and claiming from chat | In progress |
-| Live goal and red-card alerts | Built as a dispatcher; not yet running as a live worker |
+| Website: wallet connect, vault, faucet, chat linking, markets list, verify | Live |
+| Resolver: reads markets and applies lock, propose, finalize | Live |
+| Betting and claiming from chat (Telegram & Discord via relayer) | Live |
+| Live goal and red-card alerts | Live |
 
 This table is updated as each item is proven on devnet.
 

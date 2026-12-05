@@ -164,7 +164,7 @@ export async function handleTelegramUpdate(
         }
       : null);
     if (claimWinnings) {
-      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: args[0] });
+      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: message.text.trim().split(/\s+/)[1] });
       reply = result.claimedUsdc
         ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
         : result.message || "No claimable winnings found.";
@@ -296,7 +296,7 @@ export async function handleTelegramUpdate(
         // fallback
       }
     }
-    if (profileApiUrl && message.chat?.id) {
+    if (profileApiUrl && message.chat?.id && marketId) {
       await fetchImpl(`${profileApiUrl.replace(/\/$/, "")}/api/huginn/alerts/subscribe`, {
         method: "POST",
         headers: {
@@ -306,7 +306,7 @@ export async function handleTelegramUpdate(
         body: JSON.stringify({
           platform: "telegram",
           chatId: String(message.chat.id),
-          fixtureId,
+          fixtureId: marketId,
         }),
         signal: AbortSignal.timeout(5_000),
       }).catch(() => {});
