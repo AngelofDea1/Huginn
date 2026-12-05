@@ -14,7 +14,9 @@ jobs:
           for url in \
             "${{ secrets.HUGINN_WEB_HEALTH_URL }}" \
             "${{ secrets.HUGINN_RELAYER_HEALTH_URL }}" \
-            "${{ secrets.HUGINN_RESOLVER_HEALTH_URL }}"; do
+            "${{ secrets.HUGINN_RESOLVER_HEALTH_URL }}" \
+            "${{ secrets.HUGINN_TELEGRAM_HEALTH_URL }}" \
+            "${{ secrets.HUGINN_DISCORD_HEALTH_URL }}"; do
             if [ -n "$url" ]; then
               curl -fsS --max-time 10 "$url" >/dev/null || echo "Ping failed: $url"
             fi
