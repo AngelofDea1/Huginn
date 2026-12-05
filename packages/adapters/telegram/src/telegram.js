@@ -127,8 +127,20 @@ export async function handleTelegramUpdate(
       }
     }
   } else if (command === "portfolio") {
-    if (options.fetchPositions) {
-      const positions = await options.fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
+    const relayerUrl = process.env.RELAYER_URL;
+    const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
+      ? async ({ platform, platformUserId }) => {
+          const res = await fetchImpl(
+            new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
+            { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(5000) },
+          );
+          if (!res.ok) return [];
+          const data = await res.json();
+          return Array.isArray(data?.positions) ? data.positions : [];
+        }
+      : null);
+    if (fetchPositions) {
+      const positions = await fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
       reply = positions.length
         ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
         : "You have no open positions yet.";
@@ -138,8 +150,21 @@ export async function handleTelegramUpdate(
         : "Open /account on the Huginn website to view your portfolio.";
     }
   } else if (command === "claim") {
-    if (options.claimWinnings) {
-      const result = await options.claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: args[0] });
+    const relayerUrl = process.env.RELAYER_URL;
+    const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
+      ? async ({ platform, platformUserId, marketId }) => {
+          const res = await fetchImpl(new URL("/claim", relayerUrl), {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+            body: JSON.stringify({ platform, platformUserId, marketId }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok) return { claimedUsdc: 0, message: "No claimable winnings found." };
+          return await res.json();
+        }
+      : null);
+    if (claimWinnings) {
+      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: args[0] });
       reply = result.claimedUsdc
         ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
         : result.message || "No claimable winnings found.";

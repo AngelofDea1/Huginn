@@ -86,8 +86,20 @@ export async function buildCommandReply(
     }
   }
   if (command === "portfolio") {
-    if (options.fetchPositions) {
-      const positions = await options.fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
+    const relayerUrl = process.env.RELAYER_URL;
+    const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
+      ? async ({ platform, platformUserId }) => {
+          const res = await fetchImpl(
+            new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
+            { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(5000) },
+          );
+          if (!res.ok) return [];
+          const data = await res.json();
+          return Array.isArray(data?.positions) ? data.positions : [];
+        }
+      : null);
+    if (fetchPositions) {
+      const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
       return positions.length
         ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
         : "You have no open positions yet.";
@@ -97,8 +109,21 @@ export async function buildCommandReply(
       : "Open /account on the Huginn website.";
   }
   if (command === "claim") {
-    if (options.claimWinnings) {
-      const result = await options.claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
+    const relayerUrl = process.env.RELAYER_URL;
+    const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
+      ? async ({ platform, platformUserId }) => {
+          const res = await fetchImpl(new URL("/claim", relayerUrl), {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+            body: JSON.stringify({ platform, platformUserId }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok) return { claimedUsdc: 0, message: "No claimable winnings found." };
+          return await res.json();
+        }
+      : null);
+    if (claimWinnings) {
+      const result = await claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
       return result.claimedUsdc
         ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
         : result.message || "No claimable winnings found.";
