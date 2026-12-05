@@ -84,7 +84,7 @@ npx tsx scripts/devnet/seed-markets.ts
 | Fixture | Outcome | Propose Tx (Devnet Explorer) | Verification Page |
 | --- | --- | --- | --- |
 | `558812` | `DRAW` | [`C5YXW3...qXJz4`](https://explorer.solana.com/tx/C5YXW3HBiLzUdEDBjpxmWR9EoVMqyUF9wfiiNp7oA9aDYeUtDtYHWAAdotLMEEJUhmDwPYSAGREoTZiafqqXJz4?cluster=devnet) | [`/verify/558812`](https://www.huginnhq.xyz/verify/558812) |
-| `565882` | `HOME` | [`BhJghL...aZ4CA`](https://explorer.solana.com/tx/BhJghLMSfkZh5ynYXKXdJirTAUojHDgy8YH1Y2HaSVadrnXoa24jbFdocpjvjpYLXq6AngkpNCeyrFMJEBaZ4CA?cluster=devnet) | [`/verify/565882`](https://www.huginnhq.xyz/verify/565882) |
+| `565882` | `HOME` | [`BhJghL...aZ4CA`](https://explorer.solana.com/tx/BhJghLMSfkZh5ynYXKXdJirTAUojHDgy8YH1Y2HaSVadrnXoa24jbFdocpjvjpYLXq6AngkpNCeyrFMJEBaZ4CA?cluster=devnet) (Claim: [`2fVBtP...VuwdA`](https://explorer.solana.com/tx/2fVBtPkn4ECNRm2YT21HtBr2dBkjniBxcH56fn4tKigLc7M8XFvZ91ho3SnRrpiPY39m69FTgJ64fSNsV2vVuwdA?cluster=devnet)) | [`/verify/565882`](https://www.huginnhq.xyz/verify/565882) |
 | `558502` | `HOME` | [`2dgBvt...uNA32`](https://explorer.solana.com/tx/2dgBvtLgDac3a8jdqr9BvksEywYKcfCppbatGX4MKL3MZD6LaNCzFXLjrznhVXB4GTxKf1w2wtdafBHbHTTuNA32?cluster=devnet) | [`/verify/558502`](https://www.huginnhq.xyz/verify/558502) |
 | `559609` | `AWAY` | [`UJb47H...djgU3`](https://explorer.solana.com/tx/UJb47H2TMR7Yb6NUj85jydpcfBZSBWiDjAKEG6DSpn3EJg5Drk5z2XyENFTrwqhbMRHJZ1UJwjwvMrXNNtdjgU3?cluster=devnet) | [`/verify/559609`](https://www.huginnhq.xyz/verify/559609) |
 | `564770` | `DRAW` | [`4zG8te...mChX`](https://explorer.solana.com/tx/4zG8tePrcZYAEYyKhJkVTaXPLuCjc5eDW8VtsPuwEHCCPfBxmMbdDC5NHTZ2hs9uFAdpfbkFvQbn1tSmvYRcmChX?cluster=devnet) | [`/verify/564770`](https://www.huginnhq.xyz/verify/564770) |
