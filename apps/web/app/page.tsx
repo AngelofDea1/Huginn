@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { StatsStrip } from "@/components/landing/stats-strip";
-import { OpenMarkets } from "@/components/landing/open-markets";
+
 import { AsciiWave } from "@/components/landing/ascii-wave";
 
 const steps = [
@@ -55,8 +55,6 @@ export default function HomePage() {
           <p className="m-0 text-sm text-muted-foreground">Devnet with free test USDC.</p>
         </div>
       </section>
-
-      <OpenMarkets />
 
       <StatsStrip />
 
