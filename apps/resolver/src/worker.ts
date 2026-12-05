@@ -166,7 +166,7 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
             await deps.notifySubscribers(
               m.fixtureId,
               scoreKey,
-              `Live Score Update (Match ${m.fixtureId}): ${primary.homeScore} - ${primary.awayScore} (${primary.status || 'LIVE'})`,
+              `Live Score Update (${m.fixtureId}): ${primary.homeScore} - ${primary.awayScore} (${primary.status || 'LIVE'})`,
             );
           }
           const reason =
