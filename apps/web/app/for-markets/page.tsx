@@ -36,7 +36,7 @@ export default function ForMarketsPage() {
       <Navigation />
 
       <section className="mx-auto w-full max-w-6xl flex-1 px-6 py-16 lg:px-8">
-        <div className="mb-12 max-w-3xl">
+        <div className="mx-auto mb-12 max-w-2xl text-center">
           <h1 className="m-0 font-heading text-4xl font-normal leading-tight text-foreground sm:text-5xl">
             Bring your prediction market into chat.
           </h1>

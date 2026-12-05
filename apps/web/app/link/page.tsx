@@ -16,7 +16,7 @@ export default async function LinkPage({
       <Navigation />
       <div className="mx-auto max-w-4xl px-6 pb-20 pt-36 lg:px-8">
         <div className="mb-8 max-w-2xl">
-          <h1 className="mb-4 text-4xl font-semibold tracking-tight lg:text-5xl">
+          <h1 className="mb-4 font-heading text-4xl font-normal tracking-tight lg:text-5xl">
             Link your chat and wallet.
           </h1>
           <p className="text-base leading-relaxed text-muted-foreground">

@@ -23,8 +23,8 @@ export default function DocsPage() {
     <main className="min-h-screen overflow-x-hidden">
       <Navigation />
       <div className="mx-auto max-w-6xl px-6 py-16 lg:px-8">
-        <section className="mb-12 max-w-3xl">
-          <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
+        <section className="mx-auto mb-12 max-w-2xl text-center">
+          <h1 className="m-0 font-heading text-4xl font-normal leading-tight text-foreground sm:text-5xl">
             Market connector guide.
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
