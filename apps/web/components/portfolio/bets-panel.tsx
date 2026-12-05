@@ -138,9 +138,9 @@ export function BetsPanel() {
       notifyVaultChanged();
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : "";
-      if (/5663037|AlreadyClaimed|0x178c/i.test(msg)) {
+      if (/5663037|PositionSettled|0x178f|6031|AlreadyClaimed|0x178c/i.test(msg)) {
         setBets((prev) => prev?.map((item) => (item.key === bet.key ? { ...item, claimed: true } : item)) ?? null);
-        setError("This position was already claimed.");
+        setError("This position was already settled and claimed.");
       } else {
         setError(msg || "Could not claim payout. Please try again.");
       }
