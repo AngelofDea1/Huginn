@@ -279,6 +279,55 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       return;
     }
 
+    if (req.method === 'GET' && req.url?.startsWith('/positions')) {
+      if (!internalToken || !safeBearerMatch(req.headers.authorization ?? '', internalToken)) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      const url = new URL(req.url, 'http://localhost');
+      const platform = url.searchParams.get('platform') ?? '';
+      const platformUserId = url.searchParams.get('platformUserId') ?? '';
+      const positions = options.fetchPositions
+        ? await options.fetchPositions({ platform, platformUserId })
+        : [];
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, positions }));
+      return;
+    }
+
+    if (req.method === 'POST' && req.url === '/claim') {
+      if (!internalToken || !safeBearerMatch(req.headers.authorization ?? '', internalToken)) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+          platform?: string;
+          platformUserId?: string;
+          marketId?: string;
+        };
+        if (!body.platform || !body.platformUserId) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'platform and platformUserId are required.' }));
+          return;
+        }
+        const result = options.claimWinnings
+          ? await options.claimWinnings(body)
+          : { claimedUsdc: 0, message: 'No claimable winnings found.' };
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, ...result }));
+      } catch (err) {
+        console.error('[relayer] /claim failed:', err instanceof Error ? err.message : String(err));
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Could not process claim.' }));
+      }
+      return;
+    }
+
     if (req.method !== 'POST' || req.url !== '/bets') {
       res.writeHead(404, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not found' }));
