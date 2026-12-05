@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatSolanaError } from "@/lib/format-solana-error";
 import { useSendTransaction } from "@solana/react";
 import { address, type Instruction } from "@solana/kit";
 import {
@@ -36,7 +37,7 @@ export function VaultPanel({ auth }: { auth: SessionApi }) {
       setAmount("");
       notifyVaultChanged();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The transaction failed. Nothing was changed.");
+      setError(formatSolanaError(cause, "The transaction failed. Nothing was changed."));
     } finally {
       setBusy(false);
     }

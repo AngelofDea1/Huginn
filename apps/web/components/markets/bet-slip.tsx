@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatSolanaError } from "@/lib/format-solana-error";
 import Link from "next/link";
 import { useSendTransaction } from "@solana/react";
 import { address } from "@solana/kit";
@@ -86,7 +87,7 @@ export function BetSlip({
       setSignature(String(result.context.signature));
       notifyVaultChanged();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The bet did not go through. Nothing was spent.");
+      setError(formatSolanaError(cause, "The bet did not go through. Nothing was spent."));
     } finally {
       setBusy(false);
     }

@@ -137,12 +137,17 @@ export function BetsPanel() {
       setNotice(`Claimed payout for ${bet.title} into your Huginn vault.`);
       notifyVaultChanged();
     } catch (cause) {
-      const msg = cause instanceof Error ? cause.message : "";
+      const msg = [
+        cause instanceof Error ? cause.message : "",
+        cause instanceof Error && cause.cause instanceof Error ? cause.cause.message : "",
+      ].join(" ");
       if (/5663037|PositionSettled|0x178f|6031|AlreadyClaimed|0x178c/i.test(msg)) {
         setBets((prev) => prev?.map((item) => (item.key === bet.key ? { ...item, claimed: true } : item)) ?? null);
         setError("This position was already settled and claimed.");
+      } else if (/User rejected/i.test(msg) || /VXNlciByZWplY3RlZA/.test(msg)) {
+        setError("Transaction cancelled in wallet.");
       } else {
-        setError(msg || "Could not claim payout. Please try again.");
+        setError("Could not claim payout. Please try again.");
       }
     } finally {
       setClaimingKey(null);

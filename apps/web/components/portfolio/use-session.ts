@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatSolanaError } from "@/lib/format-solana-error";
 import { useClient } from "@solana/react";
 import { useConnectedWallet, useSignMessage } from "@solana/kit-plugin-wallet/react";
 import type { HuginnSolanaClient } from "@/lib/solana-client";
@@ -101,7 +102,7 @@ export function useSession() {
       refresh();
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
+      setError(formatSolanaError(cause, "Sign-in failed."));
       return false;
     } finally {
       setSigningIn(false);
