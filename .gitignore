@@ -24,3 +24,4 @@ coverage/
 .wwebjs_cache/
 *-keypair.json
 docs/ui-checks/
+*.patch
