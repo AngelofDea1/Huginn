@@ -326,9 +326,11 @@ export function createDiscordServer({
       }
 
       const command = interaction.data.name;
+      const isRelayerAction = (command === "portfolio" || command === "claim") && Boolean(process.env.RELAYER_URL && internalToken);
       if (
         (isFixtureCommand(command) && apiUrl) ||
-        (isProfileCommand(command) && profileApiUrl && internalToken)
+        (isProfileCommand(command) && profileApiUrl && internalToken) ||
+        isRelayerAction
       ) {
         if (
           typeof interaction.application_id !== "string" ||
@@ -341,7 +343,7 @@ export function createDiscordServer({
 
         jsonResponse(response, 200, {
           type: 5,
-          ...(isProfileCommand(command) ? { data: { flags: 64 } } : {}),
+          ...(isProfileCommand(command) || isRelayerAction ? { data: { flags: 64 } } : {}),
         });
         void updateDeferredResponse(interaction, apiUrl, fetchImpl, logger, {
           profileApiUrl,
