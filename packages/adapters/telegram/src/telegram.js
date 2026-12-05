@@ -27,6 +27,10 @@ const MAIN_MENU_KEYBOARD = {
     ],
     [
       { text: "Portfolio", callback_data: "cmd:portfolio" },
+      { text: "Claim", callback_data: "cmd:claim" },
+    ],
+    [
+      { text: "Alerts", callback_data: "cmd:alerts" },
       { text: "Link Wallet", callback_data: "cmd:link" },
     ],
     [{ text: "Open Huginn", url: "https://www.huginnhq.xyz/markets" }],
@@ -36,14 +40,15 @@ const MAIN_MENU_KEYBOARD = {
 export async function handleTelegramUpdate(
   update,
   sendMessage,
-  {
+  options = {},
+) {
+  const {
     apiUrl,
     profileApiUrl = process.env.HUGINN_PROFILE_API_URL,
     internalToken = process.env.HUGINN_INTERNAL_API_TOKEN,
     fetchImpl = fetch,
     onError = (error) => console.error("Telegram command failed:", error?.name ?? "Error"),
-  } = {},
-) {
+  } = options;
   const callbackQuery = update?.callback_query;
   let callbackText = "";
   if (callbackQuery?.data) {
