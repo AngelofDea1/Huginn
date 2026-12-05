@@ -41,15 +41,15 @@ export default function HomePage() {
           <div className="mt-2 flex flex-col items-center gap-3 sm:flex-row">
             <Link
               href="/markets"
-              className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-base font-semibold text-primary-foreground no-underline transition-colors hover:bg-primary/90"
+              className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-card px-7 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
             >
               Browse markets
             </Link>
             <Link
               href="/portfolio"
-              className="inline-flex h-12 items-center justify-center rounded-xl border border-border px-7 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
+              className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-base font-semibold text-primary-foreground no-underline transition-colors hover:bg-primary/90"
             >
-              Connect Telegram or Discord
+              Connect chat
             </Link>
           </div>
           <p className="m-0 text-sm text-muted-foreground">Devnet with free test USDC.</p>
