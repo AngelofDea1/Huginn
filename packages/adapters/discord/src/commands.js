@@ -2,6 +2,7 @@ import { fetchFixtureFeed, formatFixtureReply } from "@huginn/core/fixtures";
 import { createWalletLink, fetchChatProfile, redeemChatLinkCode } from "@huginn/core/profile";
 
 export const DISCORD_COMMANDS = [
+  { name: "start", description: "Open the Huginn main menu" },
   { name: "help", description: "See Huginn commands" },
   { name: "live", description: "Show live scores and upcoming fixtures" },
   { name: "schedule", description: "Show upcoming football fixtures" },
@@ -84,6 +85,9 @@ export async function buildCommandReply(
     } catch (error) {
       throw new Error("Huginn profile lookup is temporarily unavailable", { cause: error });
     }
+  }
+  if (command === "start") {
+    return "Huginn · Prediction markets in chat.\n\nUse:\n/markets - Browse open markets\n/live - Live scores\n/bet - Place a capped bet\n/portfolio - View your positions\n/claim - Claim finalized winnings\n/alerts - Manage match alerts\n/link - Connect your Solana wallet";
   }
   if (command === "portfolio") {
     const relayerUrl = process.env.RELAYER_URL;
