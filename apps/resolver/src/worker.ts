@@ -161,7 +161,8 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
 
         const evidence = evaluateResolution(m.marketId, m.fixtureId, primary, secondary);
         if (!evidence.agreed || !evidence.outcome) {
-          if (deps.notifySubscribers && primary.homeScore !== null && primary.awayScore !== null) {
+          // A failed provider request has no status: never send its placeholder 0-0.
+          if (deps.notifySubscribers && primary.status && primary.homeScore !== null && primary.awayScore !== null) {
             const scoreKey = `score:${primary.homeScore}-${primary.awayScore}`;
             await deps.notifySubscribers(
               m.fixtureId,
@@ -250,7 +251,7 @@ async function fetchFootballDataScore(fixtureId: number): Promise<SourceScore> {
       homeScore: Number(data.score?.fullTime?.home ?? 0),
       awayScore: Number(data.score?.fullTime?.away ?? 0),
       finished: st === 'FINISHED',
-      status: st === 'POSTPONED' ? 'postponed' : st === 'CANCELLED' ? 'cancelled' : st === 'FINISHED' ? 'finished' : 'scheduled',
+      status: st === 'POSTPONED' ? 'postponed' : st === 'CANCELLED' ? 'cancelled' : st === 'FINISHED' ? 'finished' : st === 'IN_PLAY' || st === 'PAUSED' ? 'live' : 'scheduled',
       fetchedAt,
     };
   } catch {
