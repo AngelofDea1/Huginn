@@ -45,7 +45,7 @@ Chat adapters call the profile API with an internal bearer token. They must not 
 
 ## On-chain prototype and trust model
 
-The Anchor program defines USDC vaults, match pools, capped chat keys, claims, refunds, and resolution. It has not been deployed or initialized on devnet and is unaudited. Do not use real funds or mainnet.
+The Anchor program defines USDC vaults, match pools, capped chat keys, claims, refunds, and resolution. It is deployed on Solana Devnet (`L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu`) and is unaudited. Do not use real funds or mainnet.
 
 The prototype uses a trusted resolver with public evidence. Public evidence does not make settlement trustless, and the current program does not verify external market proofs on-chain.
 
