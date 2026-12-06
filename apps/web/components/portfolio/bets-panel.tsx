@@ -143,7 +143,7 @@ export function BetsPanel() {
         usdcMint: config.usdcMint,
       });
       await sendTransaction.dispatchAsync([ix]);
-      setBets((prev) => prev?.map((item) => (item.key === bet.key ? { ...item, claimed: true } : item)) ?? null);
+      setBets((prev) => prev?.map((item) => (item.marketAddress === bet.marketAddress ? { ...item, claimed: true } : item)) ?? null);
       setNotice(`Claimed payout for ${bet.title} into your Huginn vault.`);
       notifyVaultChanged();
     } catch (cause) {
@@ -152,7 +152,7 @@ export function BetsPanel() {
         cause instanceof Error && cause.cause instanceof Error ? cause.cause.message : "",
       ].join(" ");
       if (/5663037|PositionSettled|0x178f|6031|AlreadyClaimed|0x178c/i.test(msg)) {
-        setBets((prev) => prev?.map((item) => (item.key === bet.key ? { ...item, claimed: true } : item)) ?? null);
+        setBets((prev) => prev?.map((item) => (item.marketAddress === bet.marketAddress ? { ...item, claimed: true } : item)) ?? null);
         setError("This position was already settled and claimed.");
       } else if (/User rejected/i.test(msg) || /VXNlciByZWplY3RlZA/.test(msg)) {
         setError("Transaction cancelled in wallet.");
