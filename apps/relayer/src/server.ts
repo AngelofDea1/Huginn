@@ -31,6 +31,7 @@ import {
   findUserVaultPda,
   findPositionPda,
   getClaimInstructionAsync,
+  getRefundInstructionAsync,
   getPlaceBetInstructionAsync,
   getPositionDecoder,
   HUGINN_PROGRAM_ADDRESS,
@@ -493,7 +494,7 @@ async function defaultFetchPositions(
     // fallback to fixtureId if markets feed is unreachable
   }
 
-  for (const account of accounts.slice(0, 25)) {
+  for (const account of accounts) {
     let pos;
     try {
       pos = decoder.decode(base64.encode(account.account.data[0]));
@@ -586,7 +587,7 @@ async function defaultClaimWinnings(
   const decoder = getPositionDecoder();
   const base64 = getBase64Encoder();
 
-  for (const account of accounts.slice(0, 25)) {
+  for (const account of accounts) {
     let pos;
     try {
       pos = decoder.decode(base64.encode(account.account.data[0]));
@@ -616,16 +617,24 @@ async function defaultClaimWinnings(
       tokenProgram: TOKEN_PROGRAM_ADDRESS,
     });
     const [userVault] = await findUserVaultPda({ owner: ownerAddr });
-    const ix = await getClaimInstructionAsync({
-      payer: relayerSigner,
-      owner: ownerAddr,
-      operator: market.data.operator,
-      market: address(pos.market),
-      userVault,
-      position: address(account.pubkey),
-      feeTreasuryTokenAccount,
-      usdcMint,
-    });
+    const ix = isRefundable
+      ? await getRefundInstructionAsync({
+          owner: ownerAddr,
+          market: address(pos.market),
+          userVault,
+          position: address(account.pubkey),
+          usdcMint,
+        })
+      : await getClaimInstructionAsync({
+          payer: relayerSigner,
+          owner: ownerAddr,
+          operator: market.data.operator,
+          market: address(pos.market),
+          userVault,
+          position: address(account.pubkey),
+          feeTreasuryTokenAccount,
+          usdcMint,
+        });
 
     const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
     const tx = pipe(
