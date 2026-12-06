@@ -23,6 +23,7 @@ type Bet = {
   statusCode: number;
   status: string;
   claimed: boolean;
+  won: boolean;
   stakes: string[];
 };
 
@@ -83,6 +84,13 @@ export function BetsPanel() {
           const named = names.markets.find(
             (item) => item.address === String(position.market) || (item.fixtureId && item.fixtureId === String(market.data.fixtureId)),
           );
+          const winningIndex = Number(market.data.outcome);
+          const won =
+            market.data.status === 4 ||
+            (market.data.status === 3 &&
+              winningIndex >= 0 &&
+              winningIndex < 3 &&
+              BigInt(position.stakes[winningIndex] ?? 0) > BigInt(0));
           rows.push({
             key: String(account.pubkey),
             marketAddress: String(position.market),
@@ -91,6 +99,7 @@ export function BetsPanel() {
             statusCode: market.data.status,
             status: STATUS[market.data.status] ?? "Unknown",
             claimed: Boolean(position.settled),
+            won,
             stakes: position.stakes.map(String),
           });
         }
@@ -174,13 +183,20 @@ export function BetsPanel() {
       {notice && <p className="m-0 text-center text-sm text-foreground">{notice}</p>}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {bets.map((bet) => {
-          const canClaim = !bet.claimed && (bet.statusCode === 3 || bet.statusCode === 4);
+          const canClaim = !bet.claimed && ((bet.statusCode === 3 && bet.won) || bet.statusCode === 4);
+          const statusLabel = bet.claimed
+            ? "Claimed"
+            : bet.statusCode === 3
+              ? bet.won
+                ? "Won"
+                : "Lost"
+              : bet.status;
           return (
             <li key={bet.key} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-start justify-between gap-3">
                 <p className="m-0 font-medium">{bet.title}</p>
                 <span className="rounded-full border border-border px-3 py-0.5 text-xs text-muted-foreground">
-                  {bet.claimed ? "Claimed" : bet.status}
+                  {statusLabel}
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between gap-3">
