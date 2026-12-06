@@ -9,6 +9,7 @@ import {
   findUserVaultPda,
   getClaimInstructionAsync,
   getPositionDecoder,
+  getRefundInstructionAsync,
   HUGINN_PROGRAM_ADDRESS,
 } from "@huginn/chain-client";
 import { findAssociatedTokenAddress, formatUsdcAmount } from "@/lib/huginn-chain";
@@ -133,15 +134,25 @@ export function BetsPanel() {
         findAssociatedTokenAddress(userVaultAddr, config.usdcMint),
         findAssociatedTokenAddress(config.feeTreasury, config.usdcMint),
       ]);
-      const ix = await getClaimInstructionAsync({
-        owner: connected.signer,
-        market: marketAddr,
-        userVault: userVaultAddr,
-        marketTokenAccount,
-        userVaultTokenAccount,
-        feeTreasuryTokenAccount,
-        usdcMint: config.usdcMint,
-      });
+      const ix =
+        bet.statusCode === 4
+          ? await getRefundInstructionAsync({
+              owner: connected.signer,
+              market: marketAddr,
+              userVault: userVaultAddr,
+              marketTokenAccount,
+              userVaultTokenAccount,
+              usdcMint: config.usdcMint,
+            })
+          : await getClaimInstructionAsync({
+              owner: connected.signer,
+              market: marketAddr,
+              userVault: userVaultAddr,
+              marketTokenAccount,
+              userVaultTokenAccount,
+              feeTreasuryTokenAccount,
+              usdcMint: config.usdcMint,
+            });
       await sendTransaction.dispatchAsync([ix]);
       setBets((prev) => prev?.map((item) => (item.marketAddress === bet.marketAddress ? { ...item, claimed: true } : item)) ?? null);
       setNotice(`Claimed payout for ${bet.title} into your Huginn vault.`);
