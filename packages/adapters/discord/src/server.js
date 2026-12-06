@@ -244,19 +244,28 @@ export function createDiscordServer({
         if (customId.startsWith("claim:")) {
           const marketId = customId.slice(6);
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
-          const reply = await buildCommandReply("claim", apiUrl, fetchImpl, {
-            profileApiUrl,
-            internalToken,
-            userId,
-            marketId,
-          });
-          return jsonResponse(response, 200, {
-            type: 4,
-            data: {
-              flags: 64,
-              ...(typeof reply === "string" ? { content: reply } : reply),
-            },
-          });
+          jsonResponse(response, 200, { type: 5, data: { flags: 64 } });
+          void (async () => {
+            let content = "Could not process claim.";
+            try {
+              const reply = await buildCommandReply("claim", apiUrl, fetchImpl, {
+                profileApiUrl,
+                internalToken,
+                userId,
+                marketId,
+              });
+              content = typeof reply === "string" ? reply : reply.content;
+            } catch {
+              content = "Claim timed out. Please try again or claim on https://www.huginnhq.xyz/portfolio";
+            }
+            const endpoint = `https://discord.com/api/v10/webhooks/${encodeURIComponent(interaction.application_id)}/${encodeURIComponent(interaction.token)}/messages/@original`;
+            await fetchImpl(endpoint, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+            });
+          })().catch((err) => logger.error("Discord deferred claim failed:", err?.name ?? "Error"));
+          return;
         }
         if (customId.startsWith("pick:")) {
           const marketId = customId.slice(5);
