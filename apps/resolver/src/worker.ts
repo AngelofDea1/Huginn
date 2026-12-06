@@ -24,6 +24,7 @@ import {
   findConfigPda,
   findMarketPda,
   findOperatorPda,
+  getCreateMarketInstructionAsync,
   getFinalizeInstruction,
   getLockMarketInstruction,
   getMarketDecoder,
@@ -31,6 +32,7 @@ import {
   HUGINN_PROGRAM_ADDRESS,
   MARKET_DISCRIMINATOR,
 } from '@huginn/chain-client';
+import { FootballDataProvider } from '../../packages/core/src/sports/footballData.ts';
 
 export type MatchOutcome = 'HOME' | 'DRAW' | 'AWAY';
 
@@ -614,6 +616,73 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
   };
 }
 
+async function seedUpcomingMarkets(): Promise<number> {
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+  const wsUrl = process.env.SOLANA_WS_URL || 'wss://api.devnet.solana.com';
+  const operatorId = BigInt(process.env.HUGINN_OPERATOR_ID || '1');
+  const usdcMint = address(
+    process.env.HUGINN_USDC_MINT || 'EjeoFaZmrS7kkx4NvSHToDx8oZ9fx1mn4VARPg2qZhUH'
+  );
+
+  const resolver = await loadResolverSigner();
+  const rpc = createSolanaRpc(rpcUrl);
+  const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+  const [operatorPda] = await findOperatorPda({ operatorId });
+
+  const provider = new FootballDataProvider();
+  const from = new Date();
+  const to = new Date(from.getTime() + 4 * 24 * 60 * 60 * 1000);
+  const fixtures = await provider.listFixtures({
+    sport: 'football',
+    from: from.toISOString().slice(0, 10),
+    to: to.toISOString().slice(0, 10),
+  });
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  let seeded = 0;
+
+  for (const f of fixtures) {
+    const id = Number(f.id);
+    const kickoffSec = Math.floor(Date.parse(f.kickoff) / 1000);
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isFinite(kickoffSec)) continue;
+    if (kickoffSec <= nowSec + 300) continue;
+
+    const marketId = BigInt(id);
+    const [marketPda] = await findMarketPda({ operator: operatorPda, marketId });
+    const existing = await fetchMaybeMarket(rpc, marketPda);
+    if (existing.exists) continue;
+
+    try {
+      const ix = await getCreateMarketInstructionAsync({
+        operator: operatorPda,
+        resolver,
+        usdcMint,
+        marketId,
+        fixtureId: marketId,
+        kickoffAt: BigInt(kickoffSec),
+      });
+      const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+      const tx = pipe(
+        createTransactionMessage({ version: 0 }),
+        (m) => setTransactionMessageFeePayerSigner(resolver, m),
+        (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+        (m) => appendTransactionMessageInstructions([ix], m)
+      );
+      const signed = await signTransactionMessageWithSigners(tx);
+      const sig = getSignatureFromTransaction(signed);
+      await sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })(signed, {
+        commitment: 'confirmed',
+      });
+      seeded += 1;
+      console.log(`[resolver] seeded marketId=${id} (${f.home} vs ${f.away}) sig=${sig}`);
+    } catch (err) {
+      console.error(`[resolver] failed to seed marketId=${id}:`, err);
+    }
+  }
+
+  return seeded;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 3002);
   const redis =
@@ -656,10 +725,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   createChainDeps(redis)
     .then((deps) => {
       let tickInFlight = false;
+      let tickCount = 0;
       const runOnce = async () => {
         if (tickInFlight) return;
         tickInFlight = true;
         try {
+          if (tickCount % 15 === 0) {
+            try {
+              const seeded = await seedUpcomingMarkets();
+              if (seeded > 0) {
+                console.log(`[resolver] seeded ${seeded} new upcoming markets`);
+              }
+            } catch (err) {
+              console.error('[resolver] seedUpcomingMarkets error:', err);
+            }
+          }
+          tickCount += 1;
           const res = await runResolverTick(deps);
           lastTickAt = Math.floor(Date.now() / 1000);
           marketsSeen = res.marketsSeen;

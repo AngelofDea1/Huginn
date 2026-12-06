@@ -90,6 +90,9 @@ export function mapProgramError(err: unknown): string {
   if (msg.includes('KeyExpired') || msg.includes('InvalidAuthority')) {
     return 'Chat key expired or revoked. Set a new one on the Portfolio page.';
   }
+  if (msg.includes('AccountNotInitialized')) {
+    return 'This market is not open on-chain yet.';
+  }
   return 'Bet could not be submitted. Please try again.';
 }
 
