@@ -90,6 +90,11 @@ export async function handleTelegramUpdate(
 
   if (PRIVATE_COMMANDS.has(command) && message.chat?.type !== "private") {
     reply = "Open a direct chat with Huginn to link a wallet or view your profile.";
+  } else if (command === "group") {
+    const bot = (process.env.TELEGRAM_BOT_USERNAME || process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "").replace(/^@/, "");
+    reply = bot
+      ? `Add Huginn to your Telegram group:\nhttps://t.me/${bot}?startgroup=true\n\nOnce added, anyone in the group can run /markets, /live, and /bet.`
+      : "Open Huginn's bot profile in Telegram and tap 'Add to Group or Channel' to use /markets, /live, and /bet in your group.";
   } else if (
     (command === "start" || command === "link") &&
     /^(?:link_)?[A-HJKMNP-Z2-9]{8}$/i.test(message.text.trim().split(/\s+/)[1] ?? "")
