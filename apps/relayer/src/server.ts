@@ -584,6 +584,7 @@ async function defaultClaimWinnings(
     if (marketId && String(market.data.fixtureId) !== marketId) continue;
 
     const ownerAddr = address(wallet);
+    const usdcMint = address(process.env.HUGINN_USDC_MINT || 'EjeoFaZmrS7kkx4NvSHToDx8oZ9fx1mn4VARPg2qZhUH');
     const [userVault] = await findUserVaultPda({ owner: ownerAddr });
     const ix = await getClaimInstructionAsync({
       payer: relayerSigner,
@@ -592,6 +593,7 @@ async function defaultClaimWinnings(
       market: address(pos.market),
       userVault,
       position: address(account.pubkey),
+      usdcMint,
     });
 
     const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
