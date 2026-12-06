@@ -32,7 +32,7 @@ import {
   HUGINN_PROGRAM_ADDRESS,
   MARKET_DISCRIMINATOR,
 } from '@huginn/chain-client';
-import { FootballDataProvider } from '../../packages/core/src/sports/footballData.ts';
+import { FootballDataProvider } from '../../../packages/core/src/sports/footballData.ts';
 
 export type MatchOutcome = 'HOME' | 'DRAW' | 'AWAY';
 
