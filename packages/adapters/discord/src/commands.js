@@ -110,9 +110,9 @@ export async function buildCommandReply(
       const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
       if (positions.length) {
         const openCount = positions.filter((p) => p.status === "Open" || p.status === "Locked").length;
-        const claimableCount = positions.filter((p) => p.status === "Finalized").length;
-        const lines = positions.map((p) => `- ${p.title || `Match ${p.marketId}`} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`);
-        return `Portfolio · Open: ${openCount} · Finalized: ${claimableCount}\n\n${lines.join("\n")}`;
+        const claimableCount = positions.filter((p) => p.status === "Won" || p.status === "Refundable").length;
+        const lines = positions.map((p) => `• ${p.title || `Match ${p.marketId}`} · ${p.outcome} · ${p.amountUsdc} USDC (${p.status})`);
+        return `Portfolio · Open: ${openCount} · Claimable: ${claimableCount}\n\n${lines.join("\n")}`;
       }
       return "You have no open positions yet.";
     }

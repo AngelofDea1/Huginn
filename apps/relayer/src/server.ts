@@ -487,7 +487,6 @@ async function defaultFetchPositions(
     const market = await fetchMaybeMarket(rpc, address(pos.market));
     if (!market.exists) continue;
     const rawStatus = MARKET_STATUS_LABELS[market.data.status] ?? 'Unknown';
-    const status = pos.settled ? `${rawStatus} · Claimed` : rawStatus;
     const fixtureId = String(market.data.fixtureId);
     let title = marketNames.get(fixtureId);
     if (!title) {
@@ -508,6 +507,12 @@ async function defaultFetchPositions(
     }
     pos.stakes.forEach((stake, idx) => {
       if (stake > 0n) {
+        let status = rawStatus;
+        if (market.data.status === 3) {
+          status = pos.settled ? 'Claimed' : Number(market.data.outcome) === idx ? 'Won' : 'Lost';
+        } else if (market.data.status === 4) {
+          status = pos.settled ? 'Refunded' : 'Refundable';
+        }
         results.push({
           marketId: fixtureId,
           ...(title ? { title } : {}),
