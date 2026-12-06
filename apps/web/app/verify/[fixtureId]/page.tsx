@@ -62,7 +62,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
   const proof = await getMarketProof(fixtureId);
   if (!proof) notFound();
 
-  const title = proof.home && proof.away ? `${proof.home} vs ${proof.away}` : `Fixture ${proof.fixtureId}`;
+  const title = proof.home && proof.away ? `${proof.home} vs ${proof.away}` : `Match ${proof.fixtureId}`;
   const sources = sourceRows(proof.evidence);
   const settled = proof.status === 2 || proof.status === 3;
   const signatures = proof.evidence
@@ -71,22 +71,22 @@ export default async function VerifyPage({ params }: { params: Promise<{ fixture
         .filter((item): item is { key: (typeof item)["key"]; href: string } => item.href !== null)
     : [];
   const labels: Record<string, string> = {
-    proposeTx: "Result proposal transaction",
-    finalizeTx: "Finalize transaction",
+    proposeTx: "Result recorded on Solana",
+    finalizeTx: "Payouts unlocked on Solana",
   };
 
   const rows: Array<{ label: string; value: string }> = [
     { label: "Status", value: STATUS_LABELS[proof.status] ?? "Unknown" },
     { label: "Kickoff", value: time(proof.kickoffAt) },
     {
-      label: "Reported result",
-      value: settled ? (OUTCOME_LABELS[proof.outcome] ?? "Unknown") : "Not proposed yet",
+      label: "Winner",
+      value: settled ? (OUTCOME_LABELS[proof.outcome] ?? "Unknown") : "Pending",
     },
-    { label: "Result proposed at", value: time(proof.proposedAt) },
-    { label: "Dispute window ends", value: time(proof.disputeDeadline) },
+    { label: "Result posted", value: time(proof.proposedAt) },
+    { label: "Payouts unlock", value: time(proof.disputeDeadline) },
     {
-      label: "Pools (home, draw, away)",
-      value: proof.pools.map((pool) => formatUsdcAmount(pool)).join(" / ") + " test USDC",
+      label: "Total staked (Home / Draw / Away)",
+      value: proof.pools.map((pool) => formatUsdcAmount(pool)).join(" / ") + " USDC",
     },
   ];
 
