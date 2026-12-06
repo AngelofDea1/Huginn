@@ -12,7 +12,7 @@
     "packages/adapters/*"
   ],
   "scripts": {
-    "test": "npm run test:core && npm run test:profile --workspace=@huginn/web && npm run test:telegram && npm run test:discord",
+    "test": "npm run test:core && npm run test:profile --workspace=@huginn/web && npm run test:telegram && npm run test:discord && npm test --workspace=@huginn/relayer && npm test --workspace=@huginn/resolver",
     "test:core": "node --experimental-strip-types --test packages/core/test/*.test.ts",
     "test:telegram": "npm run test --workspace @huginn/telegram-adapter",
     "test:discord": "npm run test --workspace @huginn/discord-adapter",
