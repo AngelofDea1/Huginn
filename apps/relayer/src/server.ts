@@ -423,17 +423,17 @@ const MARKET_STATUS_LABELS: Record<number, string> = {
 const OUTCOME_LABELS = ['HOME', 'DRAW', 'AWAY'] as const;
 
 async function resolveWalletForChat(platform: string, platformUserId: string, internalToken: string): Promise<string | null> {
-  const profileApiUrl = process.env.HUGINN_PROFILE_API_URL || process.env.NEXT_PUBLIC_SITE_URL;
-  if (!profileApiUrl || !platform || !platformUserId) return null;
+  const profileApiUrl = process.env.HUGINN_PROFILE_API_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.huginnhq.xyz';
+  if (!platform || !platformUserId) return null;
   try {
-    const url = new URL(`/api/huginn/profile?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, profileApiUrl);
+    const url = new URL(`/api/huginn/chat-profile?platform=${encodeURIComponent(platform)}&userId=${encodeURIComponent(platformUserId)}`, profileApiUrl);
     const res = await fetch(url, {
       headers: { authorization: `Bearer ${internalToken}` },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { profile?: { wallet?: string | null } };
-    return data?.profile?.wallet ?? null;
+    const data = (await res.json()) as { wallet?: string | null; profile?: { wallet?: string | null } };
+    return data?.wallet ?? data?.profile?.wallet ?? null;
   } catch {
     return null;
   }
