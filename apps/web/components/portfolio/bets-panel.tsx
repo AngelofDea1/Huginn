@@ -84,23 +84,22 @@ export function BetsPanel() {
           const named = names.markets.find(
             (item) => item.address === String(position.market) || (item.fixtureId && item.fixtureId === String(market.data.fixtureId)),
           );
-          const winningIndex = Number(market.data.outcome);
-          const won =
-            market.data.status === 4 ||
-            (market.data.status === 3 &&
-              winningIndex >= 0 &&
-              winningIndex < 3 &&
-              BigInt(position.stakes[winningIndex] ?? 0) > BigInt(0));
-          rows.push({
-            key: String(account.pubkey),
-            marketAddress: String(position.market),
-            fixtureId: String(market.data.fixtureId),
-            title: named ? `${named.home} vs ${named.away}` : `Match ${market.data.fixtureId}`,
-            statusCode: market.data.status,
-            status: STATUS[market.data.status] ?? "Unknown",
-            claimed: Boolean(position.settled),
-            won,
-            stakes: position.stakes.map(String),
+          position.stakes.forEach((stake, idx) => {
+            if (BigInt(stake) <= BigInt(0)) return;
+            const won =
+              market.data.status === 4 ||
+              (market.data.status === 3 && Number(market.data.outcome) === idx);
+            rows.push({
+              key: `${account.pubkey}-${idx}`,
+              marketAddress: String(position.market),
+              fixtureId: String(market.data.fixtureId),
+              title: named ? `${named.home} vs ${named.away}` : `Match ${market.data.fixtureId}`,
+              statusCode: market.data.status,
+              status: STATUS[market.data.status] ?? "Unknown",
+              claimed: Boolean(position.settled),
+              won,
+              stakes: position.stakes.map((s, i) => (i === idx ? String(s) : "0")),
+            });
           });
         }
         if (active) setBets(rows);
