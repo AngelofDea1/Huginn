@@ -23,7 +23,9 @@ import {
   TOKEN_PROGRAM_ADDRESS,
 } from '@solana-program/token';
 import {
+  fetchConfig,
   fetchMaybeMarket,
+  findConfigPda,
   findMarketPda,
   findOperatorPda,
   findUserVaultPda,
@@ -590,6 +592,13 @@ async function defaultClaimWinnings(
 
     const ownerAddr = address(wallet);
     const usdcMint = address(process.env.HUGINN_USDC_MINT || 'EjeoFaZmrS7kkx4NvSHToDx8oZ9fx1mn4VARPg2qZhUH');
+    const [configPda] = await findConfigPda();
+    const config = await fetchConfig(rpc, configPda);
+    const [feeTreasuryTokenAccount] = await findAssociatedTokenPda({
+      mint: usdcMint,
+      owner: config.data.feeTreasury,
+      tokenProgram: TOKEN_PROGRAM_ADDRESS,
+    });
     const [userVault] = await findUserVaultPda({ owner: ownerAddr });
     const ix = await getClaimInstructionAsync({
       payer: relayerSigner,
@@ -598,6 +607,7 @@ async function defaultClaimWinnings(
       market: address(pos.market),
       userVault,
       position: address(account.pubkey),
+      feeTreasuryTokenAccount,
       usdcMint,
     });
 
