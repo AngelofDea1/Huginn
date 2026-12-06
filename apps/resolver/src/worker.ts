@@ -164,12 +164,17 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
         const evidence = evaluateResolution(m.marketId, m.fixtureId, primary, secondary);
         if (!evidence.agreed || !evidence.outcome) {
           // A failed provider request has no status: never send its placeholder 0-0.
-          if (deps.notifySubscribers && primary.status && primary.homeScore !== null && primary.awayScore !== null) {
+          if (
+            deps.notifySubscribers &&
+            primary.status === 'live' &&
+            primary.homeScore !== null &&
+            primary.awayScore !== null
+          ) {
             const scoreKey = `score:${primary.homeScore}-${primary.awayScore}`;
             await deps.notifySubscribers(
               m.fixtureId,
               scoreKey,
-              `Live Score Update (${m.fixtureId}): ${primary.homeScore} - ${primary.awayScore} (${primary.status || 'LIVE'})`,
+              `Live Score Update (Match ${m.fixtureId}): ${primary.homeScore} - ${primary.awayScore}`,
             );
           }
           const reason =
@@ -205,7 +210,7 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
           await deps.notifySubscribers(
             m.fixtureId,
             'settled',
-            `Match ${m.fixtureId} is settled! Winners can now claim USDC at https://www.huginnhq.xyz/portfolio`,
+            `Match ${m.fixtureId} is settled! Tap /claim in chat to claim your USDC, or visit https://www.huginnhq.xyz/portfolio`,
           );
         }
       }
