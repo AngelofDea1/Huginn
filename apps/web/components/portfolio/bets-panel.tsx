@@ -104,6 +104,27 @@ export function BetsPanel() {
           });
         }
         if (active) setBets(rows);
+
+        const missingIds = Array.from(
+          new Set(
+            rows
+              .filter((r) => r.title.startsWith("Match "))
+              .map((r) => r.fixtureId),
+          ),
+        );
+        if (missingIds.length > 0) {
+          fetch(`/api/huginn/fixture-names?ids=${encodeURIComponent(missingIds.join(","))}`)
+            .then((r) => r.json() as Promise<{ names?: Record<string, string> }>)
+            .then(({ names: resolved }) => {
+              if (!active || !resolved) return;
+              setBets((prev) =>
+                prev
+                  ? prev.map((b) => (resolved[b.fixtureId] ? { ...b, title: resolved[b.fixtureId] } : b))
+                  : null,
+              );
+            })
+            .catch(() => {});
+        }
       } catch {
         if (active) setError("Your bets could not be loaded. Refresh to try again.");
       }
