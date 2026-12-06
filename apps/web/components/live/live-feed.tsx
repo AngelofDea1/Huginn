@@ -66,18 +66,23 @@ export function LiveFeed() {
             {feed.live.map((match) => (
               <li
                 key={match.id}
-                className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+                className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3.5 transition-colors hover:border-border/80 sm:gap-5 sm:px-5 sm:py-4"
               >
-                <span className="text-right text-base font-medium">{match.home}</span>
-                <span className="flex flex-col items-center">
-                  <span className="font-heading text-2xl">
+                <span className="truncate text-right text-sm font-medium sm:text-base" title={match.home}>
+                  {match.home}
+                </span>
+                <span className="flex shrink-0 flex-col items-center gap-1 rounded-xl border border-border/60 bg-background/60 px-3 py-1.5 sm:px-4">
+                  <span className="font-heading text-xl tabular-nums tracking-tight sm:text-2xl">
                     {match.homeScore ?? 0} - {match.awayScore ?? 0}
                   </span>
-                  <span className="text-xs text-primary">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />
                     {match.status === "HT" ? "Half time" : match.minute ? `${match.minute}'` : "Live"}
                   </span>
                 </span>
-                <span className="text-base font-medium">{match.away}</span>
+                <span className="truncate text-left text-sm font-medium sm:text-base" title={match.away}>
+                  {match.away}
+                </span>
               </li>
             ))}
           </ul>
@@ -91,21 +96,21 @@ export function LiveFeed() {
         {feed.upcoming.length === 0 ? (
           <Notice title="No fixtures scheduled" body="Check again closer to match day." />
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {feed.upcoming.slice(0, 12).map((match) => (
               <li
                 key={match.id}
-                className="grid grid-cols-[5.5rem_1fr] items-center gap-4 rounded-xl border border-border px-4 py-3 text-sm"
+                className="flex flex-col gap-1.5 rounded-xl border border-border bg-card/50 px-4 py-3 text-sm transition-colors hover:border-border/80 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
               >
-                <span className="text-muted-foreground">
+                <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground sm:w-28 sm:text-sm">
                   {new Date(match.kickoff).toLocaleString([], {
                     weekday: "short",
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
                 </span>
-                <span className="font-medium">
-                  {match.home} vs {match.away}
+                <span className="min-w-0 flex-1 truncate font-medium sm:text-base">
+                  {match.home} <span className="text-muted-foreground">vs</span> {match.away}
                 </span>
               </li>
             ))}
