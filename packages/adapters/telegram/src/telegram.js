@@ -127,55 +127,16 @@ export async function handleTelegramUpdate(
       }
     }
   } else if (command === "portfolio") {
-    const relayerUrl = process.env.RELAYER_URL;
-    const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
-      ? async ({ platform, platformUserId }) => {
-          const res = await fetchImpl(
-            new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
-            { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(5000) },
-          );
-          if (!res.ok) return [];
-          const data = await res.json();
-          return Array.isArray(data?.positions) ? data.positions : [];
-        }
-      : null);
-    if (fetchPositions) {
-      const positions = await fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
-      reply = positions.length
-        ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
-        : "You have no open positions yet.";
-    } else {
-      reply = profileApiUrl
-        ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-        : "Open /account on the Huginn website to view your portfolio.";
-    }
+    reply = profileApiUrl
+      ? `View your open bets, vault balance, and claimable winnings:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /portfolio on the Huginn website to view your portfolio.";
   } else if (command === "claim") {
-    const relayerUrl = process.env.RELAYER_URL;
-    const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
-      ? async ({ platform, platformUserId, marketId }) => {
-          const res = await fetchImpl(new URL("/claim", relayerUrl), {
-            method: "POST",
-            headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-            body: JSON.stringify({ platform, platformUserId, marketId }),
-            signal: AbortSignal.timeout(8000),
-          });
-          if (!res.ok) return { claimedUsdc: 0, message: "No claimable winnings found." };
-          return await res.json();
-        }
-      : null);
-    if (claimWinnings) {
-      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: message.text.trim().split(/\s+/)[1] });
-      reply = result.claimedUsdc
-        ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
-        : result.message || "No claimable winnings found.";
-    } else {
-      reply = profileApiUrl
-        ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-        : "Open /account on the Huginn website to claim winnings.";
-    }
+    reply = profileApiUrl
+      ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /portfolio on the Huginn website to claim winnings.";
   } else if (command === "alerts") {
     reply = profileApiUrl
-      ? `Manage your live goal, red card, and quiet-hours preferences:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      ? `Manage your match status, full-time settlement, and quiet-hours preferences:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
       : "Open /account on the Huginn website to manage alert preferences.";
   } else if (command === "profile") {
     if (!profileApiUrl || !internalToken || !isChatId(message.from?.id)) {
@@ -311,7 +272,7 @@ export async function handleTelegramUpdate(
         signal: AbortSignal.timeout(5_000),
       }).catch(() => {});
     }
-    reply = `You are now following ${matchLabel} for live goals, red cards, and full-time alerts in this chat. Manage alert settings on https://www.huginnhq.xyz/portfolio`;
+    reply = `You are now following ${matchLabel} for match status and full-time settlement alerts in this chat. Manage alert settings on https://www.huginnhq.xyz/portfolio`;
     replyMarkup = {
       inline_keyboard: [[{ text: "Back to Markets", callback_data: "cmd:markets" }]],
     };

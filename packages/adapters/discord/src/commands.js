@@ -90,51 +90,14 @@ export async function buildCommandReply(
     return "Huginn · Prediction markets in chat.\n\nUse:\n/markets - Browse open markets\n/live - Live scores\n/bet - Place a capped bet\n/portfolio - View your positions\n/claim - Claim finalized winnings\n/alerts - Manage match alerts\n/link - Connect your Solana wallet";
   }
   if (command === "portfolio") {
-    const relayerUrl = process.env.RELAYER_URL;
-    const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
-      ? async ({ platform, platformUserId }) => {
-          const res = await fetchImpl(
-            new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
-            { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(5000) },
-          );
-          if (!res.ok) return [];
-          const data = await res.json();
-          return Array.isArray(data?.positions) ? data.positions : [];
-        }
-      : null);
-    if (fetchPositions) {
-      const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
-      return positions.length
-        ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
-        : "You have no open positions yet.";
-    }
     return profileApiUrl
-      ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-      : "Open /account on the Huginn website.";
+      ? `View your open bets, vault balance, and claimable winnings on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /portfolio on the Huginn website.";
   }
   if (command === "claim") {
-    const relayerUrl = process.env.RELAYER_URL;
-    const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
-      ? async ({ platform, platformUserId }) => {
-          const res = await fetchImpl(new URL("/claim", relayerUrl), {
-            method: "POST",
-            headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-            body: JSON.stringify({ platform, platformUserId }),
-            signal: AbortSignal.timeout(8000),
-          });
-          if (!res.ok) return { claimedUsdc: 0, message: "No claimable winnings found." };
-          return await res.json();
-        }
-      : null);
-    if (claimWinnings) {
-      const result = await claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
-      return result.claimedUsdc
-        ? `Claimed ${result.claimedUsdc} USDC to your vault.\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
-        : result.message || "No claimable winnings found.";
-    }
     return profileApiUrl
-      ? `Manage your positions, claims, and alerts on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
-      : "Open /account on the Huginn website.";
+      ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+      : "Open /portfolio on the Huginn website.";
   }
   if (command === "alerts") {
     return profileApiUrl
