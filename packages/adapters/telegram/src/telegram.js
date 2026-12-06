@@ -151,7 +151,7 @@ export async function handleTelegramUpdate(
     if (fetchPositions) {
       const positions = await fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
       reply = positions.length
-        ? `Your positions:\n${positions.map((p) => `- Market ${p.marketId} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
+        ? `Your positions:\n${positions.map((p) => `- ${p.title || `Match ${p.marketId}`} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
         : "You have no open positions yet.";
     } else {
       reply = profileApiUrl

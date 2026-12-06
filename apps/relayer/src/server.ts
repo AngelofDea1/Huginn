@@ -458,7 +458,23 @@ async function defaultFetchPositions(
 
   const decoder = getPositionDecoder();
   const base64 = getBase64Encoder();
-  const results: Array<{ marketId: string; outcome: string; amountUsdc: string; status: string }> = [];
+  const results: Array<{ marketId: string; title?: string; outcome: string; amountUsdc: string; status: string }> = [];
+
+  const profileApiUrl = process.env.HUGINN_PROFILE_API_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.huginnhq.xyz';
+  let marketNames = new Map<string, string>();
+  try {
+    const namesRes = await fetch(new URL('/api/huginn/markets', profileApiUrl), { signal: AbortSignal.timeout(4000) });
+    if (namesRes.ok) {
+      const namesData = (await namesRes.json()) as { markets?: Array<{ fixtureId?: string; home?: string; away?: string }> };
+      for (const m of namesData.markets ?? []) {
+        if (m.fixtureId && m.home && m.away) {
+          marketNames.set(String(m.fixtureId), `${m.home} vs ${m.away}`);
+        }
+      }
+    }
+  } catch {
+    // fallback to fixtureId if markets feed is unreachable
+  }
 
   for (const account of accounts.slice(0, 25)) {
     let pos;
@@ -471,10 +487,13 @@ async function defaultFetchPositions(
     const market = await fetchMaybeMarket(rpc, address(pos.market));
     if (!market.exists) continue;
     const status = MARKET_STATUS_LABELS[market.data.status] ?? 'Unknown';
+    const fixtureId = String(market.data.fixtureId);
+    const title = marketNames.get(fixtureId);
     pos.stakes.forEach((stake, idx) => {
       if (stake > 0n) {
         results.push({
-          marketId: String(market.data.fixtureId),
+          marketId: fixtureId,
+          ...(title ? { title } : {}),
           outcome: OUTCOME_LABELS[idx] ?? String(idx),
           amountUsdc: (Number(stake) / 1_000_000).toFixed(2),
           status,
@@ -506,7 +525,7 @@ async function defaultClaimWinnings(
   const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
 
   const keypairPath = process.env.RELAYER_KEYPAIR_PATH;
-  const keypairJson = process.env.RELAYER_KEYPAIR_JSON;
+  const keypairJson = process.env.RELAYER_KEYPAIR || process.env.RELAYER_KEYPAIR_JSON;
   const secretBytes = keypairJson
     ? new Uint8Array(JSON.parse(keypairJson) as number[])
     : keypairPath
