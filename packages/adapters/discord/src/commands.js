@@ -204,7 +204,31 @@ export async function buildCommandReply(
     return "Huginn is live on Solana devnet with test USDC. Use /markets to see open matches.";
   }
   if (command === "help") {
-    return "Commands: /markets, /bet, /portfolio, /claim, /alerts, /link, /profile, /live, /schedule, /status.";
+    return {
+      content: "Huginn · Choose a command:",
+      components: [
+        {
+          type: 1,
+          components: [
+            { type: 2, style: 1, label: "Markets", custom_id: "cmd:markets" },
+            { type: 2, style: 1, label: "Bet", custom_id: "cmd:bet" },
+            { type: 2, style: 2, label: "Portfolio", custom_id: "cmd:portfolio" },
+            { type: 2, style: 3, label: "Claim", custom_id: "cmd:claim" },
+            { type: 2, style: 2, label: "Live", custom_id: "cmd:live" },
+          ],
+        },
+        {
+          type: 1,
+          components: [
+            { type: 2, style: 2, label: "Schedule", custom_id: "cmd:schedule" },
+            { type: 2, style: 2, label: "Alerts", custom_id: "cmd:alerts" },
+            { type: 2, style: 2, label: "Link", custom_id: "cmd:link" },
+            { type: 2, style: 2, label: "Profile", custom_id: "cmd:profile" },
+            { type: 2, style: 2, label: "Status", custom_id: "cmd:status" },
+          ],
+        },
+      ],
+    };
   }
 
   return "That Huginn command is not available. Try /help.";

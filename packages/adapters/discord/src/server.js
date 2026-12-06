@@ -219,6 +219,22 @@ export function createDiscordServer({
       }
       if (interaction?.type === 3 && typeof interaction?.data?.custom_id === "string") {
         const customId = interaction.data.custom_id;
+        if (customId.startsWith("cmd:")) {
+          const cmd = customId.slice(4);
+          const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
+          const reply = await buildCommandReply(cmd, apiUrl, fetchImpl, {
+            profileApiUrl,
+            internalToken,
+            userId,
+          });
+          return jsonResponse(response, 200, {
+            type: 4,
+            data: {
+              flags: 64,
+              ...(typeof reply === "string" ? { content: reply } : reply),
+            },
+          });
+        }
         if (customId.startsWith("claim:")) {
           const marketId = customId.slice(6);
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";

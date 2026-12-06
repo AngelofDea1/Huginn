@@ -23,15 +23,23 @@ const MAIN_MENU_KEYBOARD = {
   inline_keyboard: [
     [
       { text: "Markets", callback_data: "cmd:markets" },
-      { text: "Live Scores", callback_data: "cmd:live" },
+      { text: "Bet", callback_data: "cmd:bet" },
     ],
     [
       { text: "Portfolio", callback_data: "cmd:portfolio" },
       { text: "Claim", callback_data: "cmd:claim" },
     ],
     [
+      { text: "Live", callback_data: "cmd:live" },
+      { text: "Schedule", callback_data: "cmd:schedule" },
+    ],
+    [
       { text: "Alerts", callback_data: "cmd:alerts" },
-      { text: "Link Wallet", callback_data: "cmd:link" },
+      { text: "Link", callback_data: "cmd:link" },
+    ],
+    [
+      { text: "Profile", callback_data: "cmd:profile" },
+      { text: "Status", callback_data: "cmd:status" },
     ],
     [{ text: "Open Huginn", url: "https://www.huginnhq.xyz/markets" }],
   ],
