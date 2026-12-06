@@ -164,7 +164,7 @@ export function BetsPanel() {
     }
   }
 
-  if (error) return <p role="alert" className="text-center text-sm text-destructive-foreground">{error}</p>;
+  if (error && !bets) return <p role="alert" className="text-center text-sm text-destructive-foreground">{error}</p>;
   if (!bets) return <p className="text-center text-sm text-muted-foreground">Loading your bets...</p>;
   if (bets.length === 0) {
     return (
@@ -179,6 +179,7 @@ export function BetsPanel() {
   }
   return (
     <div className="flex flex-col gap-3">
+      {error && <p role="alert" className="m-0 text-center text-sm text-destructive-foreground">{error}</p>}
       {notice && <p className="m-0 text-center text-sm text-foreground">{notice}</p>}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {bets.map((bet) => {
