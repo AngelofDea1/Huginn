@@ -91,7 +91,7 @@ export async function buildCommandReply(
   }
   if (command === "portfolio") {
     const relayerUrl = process.env.RELAYER_URL;
-    const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
+    const fetchPositions = relayerUrl && internalToken
       ? async ({ platform, platformUserId }) => {
           try {
             const res = await fetchImpl(
@@ -105,7 +105,7 @@ export async function buildCommandReply(
             return [];
           }
         }
-      : null);
+      : null;
     if (fetchPositions) {
       const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
       if (positions.length) {
@@ -122,7 +122,7 @@ export async function buildCommandReply(
   }
   if (command === "claim") {
     const relayerUrl = process.env.RELAYER_URL;
-    const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
+    const claimWinnings = relayerUrl && internalToken
       ? async ({ platform, platformUserId }) => {
           try {
             const res = await fetchImpl(new URL("/claim", relayerUrl), {
@@ -137,7 +137,7 @@ export async function buildCommandReply(
             return { claimedUsdc: 0, message: "Claim timed out. Please try again or claim on https://www.huginnhq.xyz/portfolio" };
           }
         }
-      : null);
+      : null;
     if (claimWinnings) {
       const result = await claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
       return result.signature
