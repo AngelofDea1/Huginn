@@ -10,7 +10,7 @@ const REPLIES = {
 };
 
 const FIXTURE_COMMANDS = new Set(["live", "schedule", "markets"]);
-const PRIVATE_COMMANDS = new Set(["link", "wallet", "profile", "portfolio", "claim", "alerts"]);
+const PRIVATE_COMMANDS = new Set(["link", "wallet", "profile", "alerts"]);
 
 function isChatId(value) {
   return (
@@ -197,12 +197,13 @@ export async function handleTelegramUpdate(
       const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
         ? async ({ platform, platformUserId }) => {
             try {
-              const res = await fetchImpl(new URL("/positions", relayerUrl), {
-                method: "POST",
-                headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-                body: JSON.stringify({ platform, platformUserId }),
-                signal: AbortSignal.timeout(8000),
-              });
+              const res = await fetchImpl(
+                new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
+                {
+                  headers: { authorization: `Bearer ${internalToken}` },
+                  signal: AbortSignal.timeout(8000),
+                },
+              );
               if (!res.ok) return [];
               const data = await res.json();
               return Array.isArray(data.positions) ? data.positions : [];

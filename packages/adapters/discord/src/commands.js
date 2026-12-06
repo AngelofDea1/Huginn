@@ -126,12 +126,13 @@ export async function buildCommandReply(
     const explicitMarketId = options.marketId ? String(options.marketId) : undefined;
     if (!explicitMarketId && relayerUrl && internalToken) {
       try {
-        const res = await fetchImpl(new URL("/positions", relayerUrl), {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-          body: JSON.stringify({ platform: "discord", platformUserId: String(userId ?? "") }),
-          signal: AbortSignal.timeout(8000),
-        });
+        const res = await fetchImpl(
+          new URL(`/positions?platform=discord&platformUserId=${encodeURIComponent(String(userId ?? ""))}`, relayerUrl),
+          {
+            headers: { authorization: `Bearer ${internalToken}` },
+            signal: AbortSignal.timeout(8000),
+          },
+        );
         if (res.ok) {
           const data = await res.json();
           const positions = Array.isArray(data.positions) ? data.positions : [];
