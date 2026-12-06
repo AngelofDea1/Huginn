@@ -8,6 +8,7 @@ import {
   createSolanaRpc,
   createSolanaRpcSubscriptions,
   createTransactionMessage,
+  getBase64Encoder,
   getSignatureFromTransaction,
   pipe,
   sendAndConfirmTransactionFactory,
@@ -22,11 +23,15 @@ import {
   TOKEN_PROGRAM_ADDRESS,
 } from '@solana-program/token';
 import {
+  fetchMaybeMarket,
   findMarketPda,
   findOperatorPda,
   findUserVaultPda,
   findPositionPda,
+  getClaimInstructionAsync,
   getPlaceBetInstructionAsync,
+  getPositionDecoder,
+  HUGINN_PROGRAM_ADDRESS,
 } from '@huginn/chain-client';
 import { Redis } from '@upstash/redis';
 import { decryptChatKey } from '../../../packages/core/src/chatKeyCrypto.ts';
@@ -50,6 +55,8 @@ export interface RelayerOptions {
   now?: () => number;
   submitBet?: (req: RelayerBetRequest) => Promise<{ signature: string }>;
   mintTestUsdc?: (wallet: string) => Promise<{ signature: string; amount: string }>;
+  fetchPositions?: (req: { platform: string; platformUserId: string }) => Promise<Array<{ marketId: string; outcome: string; amountUsdc: string; status: string }>>;
+  claimWinnings?: (req: { platform?: string; platformUserId?: string; marketId?: string }) => Promise<{ claimedUsdc: number; signature?: string; message?: string }>;
 }
 
 function safeBearerMatch(authHeader: string, expectedToken: string): boolean {
@@ -290,7 +297,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       const platformUserId = url.searchParams.get('platformUserId') ?? '';
       const positions = options.fetchPositions
         ? await options.fetchPositions({ platform, platformUserId })
-        : [];
+        : await defaultFetchPositions(platform, platformUserId, internalToken);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, positions }));
       return;
@@ -317,7 +324,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
         }
         const result = options.claimWinnings
           ? await options.claimWinnings(body)
-          : { claimedUsdc: 0, message: 'No claimable winnings found.' };
+          : await defaultClaimWinnings(body.platform, body.platformUserId, body.marketId, internalToken);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true, ...result }));
       } catch (err) {
@@ -404,6 +411,163 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       res.end(JSON.stringify({ error: mapProgramError(err) }));
     }
   });
+}
+
+const MARKET_STATUS_LABELS: Record<number, string> = {
+  0: 'Open',
+  1: 'Locked',
+  2: 'Proposed',
+  3: 'Finalized',
+  4: 'Cancelled',
+};
+const OUTCOME_LABELS = ['HOME', 'DRAW', 'AWAY'] as const;
+
+async function resolveWalletForChat(platform: string, platformUserId: string, internalToken: string): Promise<string | null> {
+  const profileApiUrl = process.env.HUGINN_PROFILE_API_URL || process.env.NEXT_PUBLIC_SITE_URL;
+  if (!profileApiUrl || !platform || !platformUserId) return null;
+  try {
+    const url = new URL(`/api/huginn/profile?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, profileApiUrl);
+    const res = await fetch(url, {
+      headers: { authorization: `Bearer ${internalToken}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { profile?: { wallet?: string | null } };
+    return data?.profile?.wallet ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function defaultFetchPositions(
+  platform: string,
+  platformUserId: string,
+  internalToken: string,
+): Promise<Array<{ marketId: string; outcome: string; amountUsdc: string; status: string }>> {
+  const wallet = await resolveWalletForChat(platform, platformUserId, internalToken);
+  if (!wallet) return [];
+
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+  const rpc = createSolanaRpc(rpcUrl);
+  const accounts = await rpc
+    .getProgramAccounts(HUGINN_PROGRAM_ADDRESS, {
+      encoding: 'base64',
+      filters: [{ memcmp: { offset: 8n, bytes: wallet as never, encoding: 'base58' } }],
+    })
+    .send();
+
+  const decoder = getPositionDecoder();
+  const base64 = getBase64Encoder();
+  const results: Array<{ marketId: string; outcome: string; amountUsdc: string; status: string }> = [];
+
+  for (const account of accounts.slice(0, 25)) {
+    let pos;
+    try {
+      pos = decoder.decode(base64.encode(account.account.data[0]));
+    } catch {
+      continue;
+    }
+    if (pos.owner !== wallet || pos.stakes.every((s) => s === 0n)) continue;
+    const market = await fetchMaybeMarket(rpc, address(pos.market));
+    if (!market.exists) continue;
+    const status = MARKET_STATUS_LABELS[market.data.status] ?? 'Unknown';
+    pos.stakes.forEach((stake, idx) => {
+      if (stake > 0n) {
+        results.push({
+          marketId: String(market.data.fixtureId),
+          outcome: OUTCOME_LABELS[idx] ?? String(idx),
+          amountUsdc: (Number(stake) / 1_000_000).toFixed(2),
+          status,
+        });
+      }
+    });
+  }
+  return results;
+}
+
+async function defaultClaimWinnings(
+  platform: string | undefined,
+  platformUserId: string | undefined,
+  marketId: string | undefined,
+  internalToken: string,
+): Promise<{ claimedUsdc: number; signature?: string; message?: string }> {
+  if (!platform || !platformUserId) {
+    return { claimedUsdc: 0, message: 'Link your wallet first with /link.' };
+  }
+  const wallet = await resolveWalletForChat(platform, platformUserId, internalToken);
+  if (!wallet) {
+    return { claimedUsdc: 0, message: 'No linked wallet found. Run /link first.' };
+  }
+
+  const rpcUrl = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+  const wsUrl = rpcUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
+  const rpc = createSolanaRpc(rpcUrl);
+  const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
+  const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
+
+  const keypairPath = process.env.RELAYER_KEYPAIR_PATH;
+  const keypairJson = process.env.RELAYER_KEYPAIR_JSON;
+  const secretBytes = keypairJson
+    ? new Uint8Array(JSON.parse(keypairJson) as number[])
+    : keypairPath
+      ? new Uint8Array(JSON.parse(fs.readFileSync(keypairPath, 'utf8')) as number[])
+      : null;
+  if (!secretBytes) {
+    return { claimedUsdc: 0, message: 'Relayer keypair is not configured.' };
+  }
+  const relayerSigner = await createKeyPairSignerFromBytes(secretBytes);
+
+  const accounts = await rpc
+    .getProgramAccounts(HUGINN_PROGRAM_ADDRESS, {
+      encoding: 'base64',
+      filters: [{ memcmp: { offset: 8n, bytes: wallet as never, encoding: 'base58' } }],
+    })
+    .send();
+
+  const decoder = getPositionDecoder();
+  const base64 = getBase64Encoder();
+
+  for (const account of accounts.slice(0, 25)) {
+    let pos;
+    try {
+      pos = decoder.decode(base64.encode(account.account.data[0]));
+    } catch {
+      continue;
+    }
+    if (pos.owner !== wallet || pos.settled || pos.stakes.every((s) => s === 0n)) continue;
+    const market = await fetchMaybeMarket(rpc, address(pos.market));
+    if (!market.exists || market.data.status !== 3) continue;
+    if (marketId && String(market.data.fixtureId) !== marketId) continue;
+
+    const ownerAddr = address(wallet);
+    const [userVault] = await findUserVaultPda({ owner: ownerAddr });
+    const ix = await getClaimInstructionAsync({
+      payer: relayerSigner,
+      owner: ownerAddr,
+      operator: market.data.operator,
+      market: address(pos.market),
+      userVault,
+      position: address(account.pubkey),
+    });
+
+    const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
+    const tx = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(relayerSigner, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+      (m) => appendTransactionMessageInstructions([ix], m),
+    );
+    const signedTx = await signTransactionMessageWithSigners(tx);
+    await sendAndConfirm(signedTx as never, { commitment: 'confirmed' });
+    const signature = getSignatureFromTransaction(signedTx);
+    return {
+      claimedUsdc: 1,
+      signature,
+      message: `Claimed winnings for Match ${market.data.fixtureId} to your vault.`,
+    };
+  }
+
+  return { claimedUsdc: 0, message: 'No finalized claimable winnings found.' };
 }
 
 if (process.argv[1]?.endsWith('server.ts')) {

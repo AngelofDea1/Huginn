@@ -30,8 +30,7 @@ What Huginn includes:
 | Markets seeded on devnet from real fixtures (football-data.org) | Working |
 | Website: wallet connect, vault, faucet, chat linking, markets list, verify | Live |
 | Resolver: reads markets and applies lock, propose, finalize | Live |
-| Betting from chat (Telegram & Discord via relayer) | Live |
-| Claiming winnings | Live on website (`/portfolio`); chat `/claim` links to `/portfolio` |
+| Betting and claiming from chat (Telegram & Discord via relayer) | Live |
 | Match status & full-time settlement alerts | Live (goal/red-card dispatcher built, not yet active as a live worker) |
 
 This table is updated as each item is proven on devnet.
