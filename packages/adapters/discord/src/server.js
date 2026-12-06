@@ -144,11 +144,17 @@ async function updateDeferredResponse(interaction, apiUrl, fetchImpl, logger, pr
         });
       }
     } else {
-      content = await buildCommandReply(interaction.data.name, apiUrl, fetchImpl, {
+      const reply = await buildCommandReply(interaction.data.name, apiUrl, fetchImpl, {
         ...profileOptions,
         userId,
         code: interaction.data.options?.find((o) => o.name === "code")?.value,
       });
+      if (typeof reply === "string") {
+        content = reply;
+      } else {
+        content = reply.content;
+        components = reply.components;
+      }
     }
   } catch (error) {
     logger.error("Discord command lookup failed:", error?.name ?? "Error");

@@ -72,7 +72,10 @@ function safeBearerMatch(authHeader: string, expectedToken: string): boolean {
 }
 
 export function mapProgramError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
+  const errObj = err as { message?: string; context?: { logs?: string[] }; cause?: { context?: { code?: number } } } | null;
+  const logs = Array.isArray(errObj?.context?.logs) ? errObj.context.logs.join(' ') : '';
+  const code = errObj?.cause?.context?.code !== undefined ? String(errObj.cause.context.code) : '';
+  const msg = [err instanceof Error ? err.message : String(err), logs, code].join(' ');
   if (msg.includes('MarketClosed') || msg.includes('MarketLocked')) {
     return 'Betting is closed for this match.';
   }
@@ -82,7 +85,7 @@ export function mapProgramError(err: unknown): string {
   if (msg.includes('BetTooSmall')) {
     return 'Minimum bet is 1 USDC.';
   }
-  if (msg.includes('ExceedsCap') || msg.includes('DailyCap')) {
+  if (msg.includes('ExceedsCap') || msg.includes('DailyCap') || msg.includes('PerBetCapExceeded') || msg.includes('6015') || msg.includes('0x177f')) {
     return 'Bet exceeds your chat key limit.';
   }
   if (msg.includes('InsufficientBalance')) {
