@@ -486,9 +486,26 @@ async function defaultFetchPositions(
     if (pos.owner !== wallet || pos.stakes.every((s) => s === 0n)) continue;
     const market = await fetchMaybeMarket(rpc, address(pos.market));
     if (!market.exists) continue;
-    const status = MARKET_STATUS_LABELS[market.data.status] ?? 'Unknown';
+    const rawStatus = MARKET_STATUS_LABELS[market.data.status] ?? 'Unknown';
+    const status = pos.settled ? `${rawStatus} · Claimed` : rawStatus;
     const fixtureId = String(market.data.fixtureId);
-    const title = marketNames.get(fixtureId);
+    let title = marketNames.get(fixtureId);
+    if (!title) {
+      try {
+        const vRes = await fetch(new URL(`/api/huginn/verify/${fixtureId}`, profileApiUrl), { signal: AbortSignal.timeout(2500) });
+        if (vRes.ok) {
+          const vData = (await vRes.json()) as { home?: string; away?: string; fixture?: { home?: string; away?: string } };
+          const home = vData.home ?? vData.fixture?.home;
+          const away = vData.away ?? vData.fixture?.away;
+          if (home && away) {
+            title = `${home} vs ${away}`;
+            marketNames.set(fixtureId, title);
+          }
+        }
+      } catch {
+        // fallback to fixtureId
+      }
+    }
     pos.stakes.forEach((stake, idx) => {
       if (stake > 0n) {
         results.push({
