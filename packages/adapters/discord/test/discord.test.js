@@ -190,3 +190,94 @@ test("command registration rejects invalid credentials and surfaces API failures
     /HTTP 401/,
   );
 });
+
+test("claim command lists claimable wins as buttons and claim button submits to relayer", async () => {
+  const prevRelayerUrl = process.env.RELAYER_URL;
+  process.env.RELAYER_URL = "https://relayer.example.test";
+  try {
+    const deferredEdits = [];
+    const relayerCalls = [];
+    const fetchImpl = async (url, options = {}) => {
+      const target = String(url);
+      if (target.startsWith("https://relayer.example.test/positions")) {
+        relayerCalls.push({ url: target, method: options.method ?? "GET" });
+        return {
+          ok: true,
+          json: async () => ({
+            positions: [
+              { marketId: "42", title: "Arsenal vs Chelsea", outcome: "HOME", amountUsdc: "10", status: "Won" },
+              { marketId: "43", title: "Real Madrid vs Barca", outcome: "AWAY", amountUsdc: "5", status: "Open" },
+            ],
+          }),
+        };
+      }
+      if (target === "https://relayer.example.test/claim") {
+        relayerCalls.push({ url: target, method: options.method, body: JSON.parse(options.body) });
+        return {
+          ok: true,
+          json: async () => ({
+            claimedUsdc: 18.5,
+            message: "Claimed 18.50 USDC to your vault.",
+            signature: "5sigTest123",
+          }),
+        };
+      }
+      if (target.startsWith("https://discord.com/api/v10/webhooks/")) {
+        deferredEdits.push({ url: target, body: JSON.parse(options.body) });
+        return { ok: true, status: 200 };
+      }
+      throw new Error(`Unexpected fetch: ${target}`);
+    };
+
+    const baseUrl = await startServer({
+      apiUrl: "https://huginn.example.test",
+      internalToken: "secret-token",
+      fetchImpl,
+    });
+
+    const slashBody = JSON.stringify({
+      type: 2,
+      application_id: "123456789",
+      token: "claim-slash-token",
+      user: { id: "user-123" },
+      data: { name: "claim" },
+    });
+    const slashRes = await postInteraction(baseUrl, slashBody);
+    assert.equal(slashRes.status, 200);
+    assert.deepEqual(await slashRes.json(), { type: 5, data: { flags: 64 } });
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(deferredEdits.length, 1);
+    assert.equal(deferredEdits[0].body.content, "Select a match to claim:");
+    assert.equal(deferredEdits[0].body.components.length, 1);
+    assert.equal(deferredEdits[0].body.components[0].components[0].custom_id, "claim:42:0");
+    assert.match(deferredEdits[0].body.components[0].components[0].label, /Arsenal vs Chelsea/);
+
+    const buttonBody = JSON.stringify({
+      type: 3,
+      application_id: "123456789",
+      token: "claim-button-token",
+      user: { id: "user-123" },
+      data: { custom_id: "claim:42:0" },
+    });
+    const buttonRes = await postInteraction(baseUrl, buttonBody);
+    assert.equal(buttonRes.status, 200);
+    assert.deepEqual(await buttonRes.json(), { type: 5, data: { flags: 64 } });
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(deferredEdits.length, 2);
+    assert.match(deferredEdits[1].body.content, /Claimed 18\.50 USDC to your vault\./);
+    assert.match(deferredEdits[1].body.content, /5sigTest123/);
+    assert.deepEqual(relayerCalls[1], {
+      url: "https://relayer.example.test/claim",
+      method: "POST",
+      body: { platform: "discord", platformUserId: "user-123", marketId: "42" },
+    });
+  } finally {
+    if (prevRelayerUrl === undefined) {
+      delete process.env.RELAYER_URL;
+    } else {
+      process.env.RELAYER_URL = prevRelayerUrl;
+    }
+  }
+});

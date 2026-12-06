@@ -40,7 +40,7 @@ export async function buildCommandReply(
   command,
   apiUrl,
   fetchImpl = fetch,
-  { profileApiUrl = process.env.HUGINN_PROFILE_API_URL, internalToken = process.env.HUGINN_INTERNAL_API_TOKEN, userId, code } = {},
+  { profileApiUrl = process.env.HUGINN_PROFILE_API_URL, internalToken = process.env.HUGINN_INTERNAL_API_TOKEN, userId, code, marketId } = {},
 ) {
   if (isFixtureCommand(command)) {
     if (!apiUrl) return "Live fixtures are not configured on this service yet.";
@@ -123,7 +123,7 @@ export async function buildCommandReply(
   }
   if (command === "claim") {
     const relayerUrl = process.env.RELAYER_URL;
-    const explicitMarketId = options.marketId ? String(options.marketId) : undefined;
+    const explicitMarketId = marketId ? String(marketId) : undefined;
     if (!explicitMarketId && relayerUrl && internalToken) {
       try {
         const res = await fetchImpl(
