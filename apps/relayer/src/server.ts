@@ -572,7 +572,15 @@ async function defaultClaimWinnings(
     }
     if (pos.owner !== wallet || pos.settled || pos.stakes.every((s) => s === 0n)) continue;
     const market = await fetchMaybeMarket(rpc, address(pos.market));
-    if (!market.exists || market.data.status !== 3) continue;
+    if (!market.exists) continue;
+    const isRefundable = market.data.status === 4;
+    const winningIndex = Number(market.data.outcome);
+    const isWinner =
+      market.data.status === 3 &&
+      winningIndex >= 0 &&
+      winningIndex < 3 &&
+      (pos.stakes[winningIndex] ?? 0n) > 0n;
+    if (!isRefundable && !isWinner) continue;
     if (marketId && String(market.data.fixtureId) !== marketId) continue;
 
     const ownerAddr = address(wallet);
