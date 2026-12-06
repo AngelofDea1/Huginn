@@ -108,9 +108,13 @@ export async function buildCommandReply(
       : null);
     if (fetchPositions) {
       const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
-      return positions.length
-        ? `Your positions:\n${positions.map((p) => `- ${p.title || `Match ${p.marketId}`} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`).join("\n")}`
-        : "You have no open positions yet.";
+      if (positions.length) {
+        const openCount = positions.filter((p) => p.status === "Open" || p.status === "Locked").length;
+        const claimableCount = positions.filter((p) => p.status === "Finalized").length;
+        const lines = positions.map((p) => `- ${p.title || `Match ${p.marketId}`} (${p.outcome}): ${p.amountUsdc} USDC [${p.status}]`);
+        return `Portfolio · Open: ${openCount} · Finalized: ${claimableCount}\n\n${lines.join("\n")}`;
+      }
+      return "You have no open positions yet.";
     }
     return profileApiUrl
       ? `View your open bets, vault balance, and claimable winnings on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
