@@ -144,11 +144,11 @@ export async function buildCommandReply(
           for (let i = 0; i < Math.min(claimable.length, 25); i += 5) {
             rows.push({
               type: 1,
-              components: claimable.slice(i, i + 5).map((p) => ({
+              components: claimable.slice(i, i + 5).map((p, idx) => ({
                 type: 2,
                 style: 1,
                 label: `${p.title || p.marketId} (${p.outcome} · ${p.amountUsdc} USDC)`.slice(0, 80),
-                custom_id: `claim:${p.marketId}`,
+                custom_id: `claim:${p.marketId}:${i + idx}`,
               })),
             });
           }

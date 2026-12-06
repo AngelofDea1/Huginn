@@ -228,6 +228,39 @@ export function createDiscordServer({
         if (customId.startsWith("cmd:")) {
           const cmd = customId.slice(4);
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
+          if ((cmd === "portfolio" || cmd === "claim") && process.env.RELAYER_URL && internalToken) {
+            jsonResponse(response, 200, { type: 5, data: { flags: 64 } });
+            void (async () => {
+              let content = "This Huginn request is temporarily unavailable. Try again shortly.";
+              let components;
+              try {
+                const reply = await buildCommandReply(cmd, apiUrl, fetchImpl, {
+                  profileApiUrl,
+                  internalToken,
+                  userId,
+                });
+                if (typeof reply === "string") {
+                  content = reply;
+                } else {
+                  content = reply.content;
+                  components = reply.components;
+                }
+              } catch (err) {
+                logger.error("Discord deferred cmd failed:", err?.name ?? "Error");
+              }
+              const endpoint = `https://discord.com/api/v10/webhooks/${encodeURIComponent(interaction.application_id)}/${encodeURIComponent(interaction.token)}/messages/@original`;
+              await fetchImpl(endpoint, {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  content,
+                  allowed_mentions: { parse: [] },
+                  ...(components ? { components } : {}),
+                }),
+              });
+            })().catch((err) => logger.error("Discord deferred cmd webhook failed:", err?.name ?? "Error"));
+            return;
+          }
           const reply = await buildCommandReply(cmd, apiUrl, fetchImpl, {
             profileApiUrl,
             internalToken,
@@ -242,7 +275,7 @@ export function createDiscordServer({
           });
         }
         if (customId.startsWith("claim:")) {
-          const marketId = customId.slice(6);
+          const marketId = customId.slice(6).split(":")[0];
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
           jsonResponse(response, 200, { type: 5, data: { flags: 64 } });
           void (async () => {
