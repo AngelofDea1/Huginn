@@ -62,6 +62,8 @@ export async function handleTelegramUpdate(
       callbackText = `/picko ${mId} ${out}`;
     } else if (data.startsWith("follow:")) {
       callbackText = `/follow ${data.slice(7)}`;
+    } else if (data.startsWith("claim:")) {
+      callbackText = `/claim ${data.slice(6)}`;
     } else if (data.startsWith("bet:")) {
       const [, mId, out, amt] = data.split(":");
       callbackText = `/bet ${mId} ${out} ${amt}`;
@@ -150,13 +152,14 @@ export async function handleTelegramUpdate(
       : null);
     if (fetchPositions) {
       const positions = await fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
-      if (positions.length) {
-        const openCount = positions.filter((p) => p.status === "Open" || p.status === "Locked").length;
-        const claimableCount = positions.filter((p) => p.status === "Won" || p.status === "Refundable").length;
-        const lines = positions.map((p) => `• ${p.title || `Match ${p.marketId}`} · ${p.outcome} · ${p.amountUsdc} USDC (${p.status})`);
+      const active = positions.filter((p) => p.status !== "Lost");
+      if (active.length) {
+        const openCount = active.filter((p) => p.status === "Open" || p.status === "Locked").length;
+        const claimableCount = active.filter((p) => p.status === "Won" || p.status === "Refundable").length;
+        const lines = active.map((p) => `• ${p.title || p.marketId} · ${p.outcome} · ${p.amountUsdc} USDC (${p.status})`);
         reply = `Portfolio · Open: ${openCount} · Claimable: ${claimableCount}\n\n${lines.join("\n")}`;
       } else {
-        reply = "You have no open positions yet.";
+        reply = "You have no open or claimable positions.";
       }
     } else {
       reply = profileApiUrl
@@ -181,8 +184,48 @@ export async function handleTelegramUpdate(
           }
         }
       : null);
-    if (claimWinnings) {
-      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: message.text.trim().split(/\s+/)[1] });
+    const explicitMarketId = message.text.trim().split(/\s+/)[1];
+    if (!explicitMarketId) {
+      const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
+        ? async ({ platform, platformUserId }) => {
+            try {
+              const res = await fetchImpl(new URL("/positions", relayerUrl), {
+                method: "POST",
+                headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+                body: JSON.stringify({ platform, platformUserId }),
+                signal: AbortSignal.timeout(8000),
+              });
+              if (!res.ok) return [];
+              const data = await res.json();
+              return Array.isArray(data.positions) ? data.positions : [];
+            } catch {
+              return [];
+            }
+          }
+        : null);
+      if (fetchPositions) {
+        const positions = await fetchPositions({ platform: "telegram", platformUserId: String(message.from?.id ?? "") });
+        const claimable = positions.filter((p) => p.status === "Won" || p.status === "Refundable");
+        if (claimable.length === 0) {
+          reply = "No finalized claimable winnings found.";
+        } else {
+          reply = "Select a match to claim:";
+          replyMarkup = {
+            inline_keyboard: claimable.slice(0, 10).map((p) => [
+              {
+                text: `${p.title || p.marketId} (${p.outcome} · ${p.amountUsdc} USDC)`,
+                callback_data: `claim:${p.marketId}`,
+              },
+            ]),
+          };
+        }
+      } else {
+        reply = profileApiUrl
+          ? `Claim finalized winnings to your vault on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
+          : "Open /portfolio on the Huginn website to claim winnings.";
+      }
+    } else if (claimWinnings) {
+      const result = await claimWinnings({ platform: "telegram", platformUserId: String(message.from?.id ?? ""), marketId: explicitMarketId });
       reply = result.signature
         ? `${result.message || "Claimed winnings to your vault."}\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
         : result.message || "No finalized claimable winnings found.";

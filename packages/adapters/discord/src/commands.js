@@ -108,13 +108,14 @@ export async function buildCommandReply(
       : null;
     if (fetchPositions) {
       const positions = await fetchPositions({ platform: "discord", platformUserId: String(userId ?? "") });
-      if (positions.length) {
-        const openCount = positions.filter((p) => p.status === "Open" || p.status === "Locked").length;
-        const claimableCount = positions.filter((p) => p.status === "Won" || p.status === "Refundable").length;
-        const lines = positions.map((p) => `• ${p.title || `Match ${p.marketId}`} · ${p.outcome} · ${p.amountUsdc} USDC (${p.status})`);
+      const active = positions.filter((p) => p.status !== "Lost");
+      if (active.length) {
+        const openCount = active.filter((p) => p.status === "Open" || p.status === "Locked").length;
+        const claimableCount = active.filter((p) => p.status === "Won" || p.status === "Refundable").length;
+        const lines = active.map((p) => `• ${p.title || p.marketId} · ${p.outcome} · ${p.amountUsdc} USDC (${p.status})`);
         return `Portfolio · Open: ${openCount} · Claimable: ${claimableCount}\n\n${lines.join("\n")}`;
       }
-      return "You have no open positions yet.";
+      return "You have no open or claimable positions.";
     }
     return profileApiUrl
       ? `View your open bets, vault balance, and claimable winnings on:\n${new URL("/portfolio?tab=chats", profileApiUrl)}`
@@ -122,13 +123,47 @@ export async function buildCommandReply(
   }
   if (command === "claim") {
     const relayerUrl = process.env.RELAYER_URL;
+    const explicitMarketId = options.marketId ? String(options.marketId) : undefined;
+    if (!explicitMarketId && relayerUrl && internalToken) {
+      try {
+        const res = await fetchImpl(new URL("/positions", relayerUrl), {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+          body: JSON.stringify({ platform: "discord", platformUserId: String(userId ?? "") }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const positions = Array.isArray(data.positions) ? data.positions : [];
+          const claimable = positions.filter((p) => p.status === "Won" || p.status === "Refundable");
+          if (claimable.length === 0) {
+            return "No finalized claimable winnings found.";
+          }
+          const rows = [];
+          for (let i = 0; i < Math.min(claimable.length, 25); i += 5) {
+            rows.push({
+              type: 1,
+              components: claimable.slice(i, i + 5).map((p) => ({
+                type: 2,
+                style: 1,
+                label: `${p.title || p.marketId} (${p.outcome} · ${p.amountUsdc} USDC)`.slice(0, 80),
+                custom_id: `claim:${p.marketId}`,
+              })),
+            });
+          }
+          return { content: "Select a match to claim:", components: rows };
+        }
+      } catch {
+        // fall through to direct claim
+      }
+    }
     const claimWinnings = relayerUrl && internalToken
-      ? async ({ platform, platformUserId }) => {
+      ? async ({ platform, platformUserId, marketId }) => {
           try {
             const res = await fetchImpl(new URL("/claim", relayerUrl), {
               method: "POST",
               headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-              body: JSON.stringify({ platform, platformUserId }),
+              body: JSON.stringify({ platform, platformUserId, marketId }),
               signal: AbortSignal.timeout(14000),
             });
             if (!res.ok) return { claimedUsdc: 0, message: "No finalized claimable winnings found." };
@@ -139,7 +174,7 @@ export async function buildCommandReply(
         }
       : null;
     if (claimWinnings) {
-      const result = await claimWinnings({ platform: "discord", platformUserId: String(userId ?? "") });
+      const result = await claimWinnings({ platform: "discord", platformUserId: String(userId ?? ""), marketId: explicitMarketId });
       return result.signature
         ? `${result.message || "Claimed winnings to your vault."}\nTx: https://explorer.solana.com/tx/${result.signature}?cluster=devnet`
         : result.message || "No finalized claimable winnings found.";
