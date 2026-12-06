@@ -34,8 +34,9 @@ export async function POST(request: Request) {
     const { code, expiresAt } = await createChatLinkCode(wallet, String(platform));
     const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
     const telegramUrl = bot ? `https://t.me/${bot}?start=link_${code}` : null;
+    const telegramGroupUrl = bot ? `https://t.me/${bot}?startgroup=true` : null;
     return Response.json(
-      { code, expiresAt, telegramUrl },
+      { code, expiresAt, telegramUrl, telegramGroupUrl },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (error) {

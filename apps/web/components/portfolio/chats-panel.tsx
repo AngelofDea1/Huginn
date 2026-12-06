@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 
 type SessionApi = ReturnType<typeof useSession>;
 type Platform = "telegram" | "discord";
-type Pending = { platform: Platform; code: string; telegramUrl: string | null; expiresAt: number };
+type Pending = { platform: Platform; code: string; telegramUrl: string | null; telegramGroupUrl: string | null; expiresAt: number };
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60;
 const DISCORD_INVITE = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL;
@@ -86,9 +86,21 @@ export function ChatsPanel({ auth }: { auth: SessionApi }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ platform }),
       });
-      const payload = (await response.json()) as { error?: string; code?: string; telegramUrl?: string | null; expiresAt?: number };
+      const payload = (await response.json()) as {
+        error?: string;
+        code?: string;
+        telegramUrl?: string | null;
+        telegramGroupUrl?: string | null;
+        expiresAt?: number;
+      };
       if (!response.ok || !payload.code || !payload.expiresAt) throw new Error(payload.error ?? "Could not create a link code.");
-      setPending({ platform, code: payload.code, telegramUrl: payload.telegramUrl ?? null, expiresAt: payload.expiresAt });
+      setPending({
+        platform,
+        code: payload.code,
+        telegramUrl: payload.telegramUrl ?? null,
+        telegramGroupUrl: payload.telegramGroupUrl ?? null,
+        expiresAt: payload.expiresAt,
+      });
       if (platform === "telegram" && payload.telegramUrl) window.open(payload.telegramUrl, "_blank", "noopener");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create a link code.");
@@ -220,10 +232,21 @@ export function ChatsPanel({ auth }: { auth: SessionApi }) {
         {pending && (
           <div className="mt-5 rounded-xl border border-primary/40 p-4 text-center">
             {pending.platform === "telegram" ? (
-              <p className="m-0 text-sm">
-                Telegram opened. Press <strong>Start</strong> in the chat with the Huginn bot.
-                {!pending.telegramUrl && " If it did not open, send this code to the bot:"}
-              </p>
+              <div className="space-y-2 text-sm">
+                <p className="m-0">
+                  Telegram opened. Press <strong>Start</strong> in the chat with the Huginn bot.
+                  {!pending.telegramUrl && " If it did not open, send this code to the bot:"}
+                </p>
+                {pending.telegramGroupUrl && (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Want to bet in a group chat?{" "}
+                    <a href={pending.telegramGroupUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4 text-foreground">
+                      Add Huginn to a Telegram group
+                    </a>{" "}
+                    after linking your account.
+                  </p>
+                )}
+              </div>
             ) : (
               <p className="m-0 text-sm">
                 In Discord, run <strong>/link</strong> and enter this code.
