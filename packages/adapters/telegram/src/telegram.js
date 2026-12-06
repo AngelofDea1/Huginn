@@ -130,13 +130,17 @@ export async function handleTelegramUpdate(
     const relayerUrl = process.env.RELAYER_URL;
     const fetchPositions = options.fetchPositions ?? (relayerUrl && internalToken
       ? async ({ platform, platformUserId }) => {
-          const res = await fetchImpl(
-            new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
-            { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(5000) },
-          );
-          if (!res.ok) return [];
-          const data = await res.json();
-          return Array.isArray(data?.positions) ? data.positions : [];
+          try {
+            const res = await fetchImpl(
+              new URL(`/positions?platform=${encodeURIComponent(platform)}&platformUserId=${encodeURIComponent(platformUserId)}`, relayerUrl),
+              { headers: { authorization: `Bearer ${internalToken}` }, signal: AbortSignal.timeout(12000) },
+            );
+            if (!res.ok) return [];
+            const data = await res.json();
+            return Array.isArray(data?.positions) ? data.positions : [];
+          } catch {
+            return [];
+          }
         }
       : null);
     if (fetchPositions) {
@@ -153,14 +157,18 @@ export async function handleTelegramUpdate(
     const relayerUrl = process.env.RELAYER_URL;
     const claimWinnings = options.claimWinnings ?? (relayerUrl && internalToken
       ? async ({ platform, platformUserId, marketId }) => {
-          const res = await fetchImpl(new URL("/claim", relayerUrl), {
-            method: "POST",
-            headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
-            body: JSON.stringify({ platform, platformUserId, marketId }),
-            signal: AbortSignal.timeout(8000),
-          });
-          if (!res.ok) return { claimedUsdc: 0, message: "No finalized claimable winnings found." };
-          return await res.json();
+          try {
+            const res = await fetchImpl(new URL("/claim", relayerUrl), {
+              method: "POST",
+              headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+              body: JSON.stringify({ platform, platformUserId, marketId }),
+              signal: AbortSignal.timeout(14000),
+            });
+            if (!res.ok) return { claimedUsdc: 0, message: "No finalized claimable winnings found." };
+            return await res.json();
+          } catch {
+            return { claimedUsdc: 0, message: "Claim timed out. Please try again or claim on https://www.huginnhq.xyz/portfolio" };
+          }
         }
       : null);
     if (claimWinnings) {
