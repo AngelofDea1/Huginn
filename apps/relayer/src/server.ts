@@ -646,10 +646,28 @@ async function defaultClaimWinnings(
     const signedTx = await signTransactionMessageWithSigners(tx);
     await sendAndConfirm(signedTx as never, { commitment: 'confirmed' });
     const signature = getSignatureFromTransaction(signedTx);
+    let matchLabel = `Match ${market.data.fixtureId}`;
+    try {
+      const fdKey = process.env.FOOTBALL_DATA_API_KEY;
+      if (fdKey) {
+        const fdRes = await fetch(`https://api.football-data.org/v4/matches/${market.data.fixtureId}`, {
+          headers: { 'X-Auth-Token': fdKey },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (fdRes.ok) {
+          const fdData = (await fdRes.json()) as { homeTeam?: { name?: string }; awayTeam?: { name?: string } };
+          if (fdData.homeTeam?.name && fdData.awayTeam?.name) {
+            matchLabel = `${fdData.homeTeam.name} vs ${fdData.awayTeam.name}`;
+          }
+        }
+      }
+    } catch {
+      // keep fallback
+    }
     return {
       claimedUsdc: 1,
       signature,
-      message: `Claimed winnings for Match ${market.data.fixtureId} to your vault.`,
+      message: `Claimed winnings for ${matchLabel} to your vault.`,
     };
   }
 
