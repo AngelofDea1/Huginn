@@ -24,4 +24,5 @@ export * from "./setChatKey";
 export * from "./setPaused";
 export * from "./updateOperator";
 export * from "./updateRiskConfig";
+export * from "./updateUsdcMint";
 export * from "./withdraw";

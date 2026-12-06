@@ -6,5 +6,11 @@
   "scripts": {
     "start": "tsx src/worker.ts",
     "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@huginn/chain-client": "*",
+    "@solana/kit": "^6.7.0",
+    "@upstash/redis": "^1.36.2",
+    "tsx": "^4.19.0"
   }
 }

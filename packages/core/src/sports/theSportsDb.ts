@@ -61,11 +61,9 @@ export class TheSportsDbProvider implements SportsProvider {
     const out: NormalizedFixture[] = [];
     for (const ev of data.events ?? []) {
       if (!ev.idEvent) continue;
-      const iso = ev.strTimestamp
-        ? new Date(ev.strTimestamp).toISOString()
-        : ev.dateEvent
-          ? new Date(`${ev.dateEvent}T${ev.strTime || '00:00:00'}Z`).toISOString()
-          : null;
+      const rawDate = ev.strTimestamp ?? (ev.dateEvent ? `${ev.dateEvent}T${ev.strTime || '00:00:00'}Z` : null);
+      const parsedDate = rawDate ? new Date(rawDate) : null;
+      const iso = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
       if (!iso) continue;
       out.push({
         id: ev.idEvent,

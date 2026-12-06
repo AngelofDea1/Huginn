@@ -88,10 +88,18 @@ export async function fetchChatProfile(
 }
 
 export async function redeemChatLinkCode(profileApiUrl, internalToken, platform, userId, code, fetchImpl = fetch) {
-  const response = await fetchImpl(new URL("/api/huginn/chat-link/redeem", profileApiUrl), {
+  const origin = profileApiOrigin(profileApiUrl);
+  if (!isValidPlatform(platform)) {
+    throw new Error("Unsupported chat platform.");
+  }
+  if (!isValidIdentity(userId)) {
+    throw new Error("Invalid chat user identity.");
+  }
+  const response = await fetchImpl(new URL("/api/huginn/chat-link/redeem", origin), {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${internalToken}` },
+    headers: profileHeaders(internalToken),
     body: JSON.stringify({ platform, userId, code }),
+    signal: AbortSignal.timeout(10_000),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) return { ok: false, error: typeof body?.error === "string" ? body.error : "Code not accepted." };

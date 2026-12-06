@@ -62,6 +62,10 @@ export class AlertDispatcher {
     for (const event of events) {
       const key = eventDedupKey(event);
       if (this.seen.has(key)) continue;
+      if (this.seen.size >= 10_000) {
+        const oldest = this.seen.values().next().value;
+        if (oldest !== undefined) this.seen.delete(oldest);
+      }
       this.seen.add(key);
 
       for (const prefs of subscribers) {

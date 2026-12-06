@@ -358,8 +358,9 @@ export async function handleTelegramUpdate(
               amount,
               idempotencyKey: `tg:${message.chat.id}:${update.callback_query?.id ?? message.message_id ?? Date.now()}`,
             }),
+            signal: AbortSignal.timeout(10_000),
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
           if (!res.ok) {
             reply = data.error || "Bet could not be placed.";
           } else {

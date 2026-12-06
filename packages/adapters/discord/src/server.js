@@ -305,8 +305,9 @@ export function createDiscordServer({
                 amount: Number(amountRaw),
                 idempotencyKey: `dc:${interaction.id}`,
               }),
+              signal: AbortSignal.timeout(10_000),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             const { home, away, title } = res.ok ? await resolveMatchInfo(apiUrl, fetchImpl, marketId) : { home: "Home", away: "Away", title: "" };
             const label = outcomeLabel(outcome, home, away);
             const content = res.ok

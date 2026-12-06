@@ -30,7 +30,7 @@ export default async function LinkPage({
             <p className="text-sm text-muted-foreground">
               This link is missing or invalid. Return to your Huginn chat and request a new one.
             </p>
-            <Link href="/wallet" className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">
+            <Link href="/portfolio" className="mt-5 inline-flex text-sm font-medium underline underline-offset-4">
               Open wallet setup
             </Link>
           </section>

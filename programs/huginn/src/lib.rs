@@ -228,7 +228,6 @@ pub mod huginn {
 
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         require!(amount > 0, HuginnError::InvalidAmount);
-        require!(amount >= ctx.accounts.config.min_bet, HuginnError::BetTooSmall);
         require!(
             ctx.accounts.user_vault.available_balance >= amount,
             HuginnError::InsufficientBalance
@@ -312,7 +311,7 @@ pub mod huginn {
 
     pub fn place_bet(
         ctx: Context<PlaceBet>,
-        market_id: u64,
+        _market_id: u64,
         outcome: u8,
         amount: u64,
     ) -> Result<()> {
@@ -489,15 +488,24 @@ pub mod huginn {
             ctx.accounts.usdc_mint.decimals,
         )?;
 
-        ctx.accounts.market.pools[outcome as usize] -= amount;
-        ctx.accounts.position.stakes[outcome as usize] -= amount;
+        ctx.accounts.market.pools[outcome as usize] = ctx.accounts.market.pools[outcome as usize]
+            .checked_sub(amount)
+            .ok_or(HuginnError::MathOverflow)?;
+        ctx.accounts.position.stakes[outcome as usize] = ctx.accounts.position.stakes[outcome as usize]
+            .checked_sub(amount)
+            .ok_or(HuginnError::MathOverflow)?;
         if ctx.accounts.position.stakes[outcome as usize] == 0 {
             ctx.accounts.market.position_counts[outcome as usize] =
                 ctx.accounts.market.position_counts[outcome as usize]
                     .checked_sub(1)
                     .ok_or(HuginnError::MathOverflow)?;
         }
-        ctx.accounts.user_vault.in_markets -= amount;
+        ctx.accounts.user_vault.in_markets = ctx
+            .accounts
+            .user_vault
+            .in_markets
+            .checked_sub(amount)
+            .ok_or(HuginnError::MathOverflow)?;
         ctx.accounts.user_vault.available_balance = ctx
             .accounts
             .user_vault
@@ -690,8 +698,7 @@ pub mod huginn {
             .accounts
             .config
             .total_escrowed
-            .checked_sub(total_fees)
-            .ok_or(HuginnError::MathOverflow)?;
+            .saturating_sub(total_fees);
         ctx.accounts.position.settled = true;
 
         emit!(Claimed {
@@ -810,6 +817,8 @@ pub mod huginn {
     }
 
     pub fn update_usdc_mint(ctx: Context<AdminConfig>, new_usdc_mint: Pubkey) -> Result<()> {
+        require!(new_usdc_mint != Pubkey::default(), HuginnError::InvalidAmount);
+        require!(ctx.accounts.config.total_escrowed == 0, HuginnError::InvalidMarketStatus);
         ctx.accounts.config.usdc_mint = new_usdc_mint;
         Ok(())
     }

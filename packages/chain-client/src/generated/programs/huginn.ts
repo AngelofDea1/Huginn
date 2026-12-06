@@ -71,6 +71,7 @@ import {
   getSetPausedInstructionAsync,
   getUpdateOperatorInstructionAsync,
   getUpdateRiskConfigInstructionAsync,
+  getUpdateUsdcMintInstructionAsync,
   getWithdrawInstructionAsync,
   parseCancelBetInstruction,
   parseClaimInstruction,
@@ -90,6 +91,7 @@ import {
   parseSetPausedInstruction,
   parseUpdateOperatorInstruction,
   parseUpdateRiskConfigInstruction,
+  parseUpdateUsdcMintInstruction,
   parseWithdrawInstruction,
   type CancelBetAsyncInput,
   type ClaimAsyncInput,
@@ -118,6 +120,7 @@ import {
   type ParsedSetPausedInstruction,
   type ParsedUpdateOperatorInstruction,
   type ParsedUpdateRiskConfigInstruction,
+  type ParsedUpdateUsdcMintInstruction,
   type ParsedWithdrawInstruction,
   type PlaceBetAsyncInput,
   type ProposeResultAsyncInput,
@@ -128,6 +131,7 @@ import {
   type SetPausedAsyncInput,
   type UpdateOperatorAsyncInput,
   type UpdateRiskConfigAsyncInput,
+  type UpdateUsdcMintAsyncInput,
   type WithdrawAsyncInput,
 } from "../instructions";
 import {
@@ -365,6 +369,7 @@ export enum HuginnInstruction {
   SetPaused,
   UpdateOperator,
   UpdateRiskConfig,
+  UpdateUsdcMint,
   Withdraw,
 }
 
@@ -574,6 +579,17 @@ export function identifyHuginnInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([131, 156, 29, 130, 237, 52, 110, 164]),
+      ),
+      0,
+    )
+  ) {
+    return HuginnInstruction.UpdateUsdcMint;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([183, 18, 70, 156, 148, 109, 161, 34]),
       ),
       0,
@@ -644,6 +660,9 @@ export type ParsedHuginnInstruction<
   | ({
       instructionType: HuginnInstruction.UpdateRiskConfig;
     } & ParsedUpdateRiskConfigInstruction<TProgram>)
+  | ({
+      instructionType: HuginnInstruction.UpdateUsdcMint;
+    } & ParsedUpdateUsdcMintInstruction<TProgram>)
   | ({
       instructionType: HuginnInstruction.Withdraw;
     } & ParsedWithdrawInstruction<TProgram>);
@@ -779,6 +798,13 @@ export function parseHuginnInstruction<TProgram extends string>(
         ...parseUpdateRiskConfigInstruction(instruction),
       };
     }
+    case HuginnInstruction.UpdateUsdcMint: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: HuginnInstruction.UpdateUsdcMint,
+        ...parseUpdateUsdcMintInstruction(instruction),
+      };
+    }
     case HuginnInstruction.Withdraw: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -900,6 +926,11 @@ export type HuginnPluginInstructions = {
     input: UpdateRiskConfigAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getUpdateRiskConfigInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  updateUsdcMint: (
+    input: UpdateUsdcMintAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getUpdateUsdcMintInstructionAsync> &
     SelfPlanAndSendFunctions;
   withdraw: (
     input: WithdrawAsyncInput,
@@ -1082,6 +1113,14 @@ export function huginnProgram(
             addSelfPlanAndSendFunctions(
               client,
               getUpdateRiskConfigInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          updateUsdcMint: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getUpdateUsdcMintInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

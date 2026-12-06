@@ -181,7 +181,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       const chatKeyBytes = JSON.parse(decryptChatKey(encryptedChatKey, chatKeySecret));
       const actor = await createKeyPairSignerFromBytes(Uint8Array.from(chatKeyBytes));
 
-      const [operator] = await findOperatorPda({ operatorId: BigInt(1) });
+      const [operator] = await findOperatorPda({ operatorId: bet.operatorId ? BigInt(bet.operatorId) : BigInt(1) });
       const [market] = await findMarketPda({ operator, marketId: BigInt(bet.marketId) });
       const owner = address(walletAddress);
       const [userVault] = await findUserVaultPda({ owner });
@@ -297,11 +297,16 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       const url = new URL(req.url, 'http://localhost');
       const platform = url.searchParams.get('platform') ?? '';
       const platformUserId = url.searchParams.get('platformUserId') ?? '';
-      const positions = options.fetchPositions
-        ? await options.fetchPositions({ platform, platformUserId })
-        : await defaultFetchPositions(platform, platformUserId, internalToken);
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, positions }));
+      try {
+        const positions = options.fetchPositions
+          ? await options.fetchPositions({ platform, platformUserId })
+          : await defaultFetchPositions(platform, platformUserId, internalToken);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, positions }));
+      } catch (err) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Failed to fetch positions' }));
+      }
       return;
     }
 
@@ -373,6 +378,7 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       !body.idempotencyKey ||
       !['HOME', 'DRAW', 'AWAY'].includes(body.outcome) ||
       typeof body.amount !== 'number' ||
+      !Number.isFinite(body.amount) ||
       body.amount < 1
     ) {
       res.writeHead(400, { 'content-type': 'application/json' });
@@ -380,7 +386,8 @@ export function createRelayerServer(options: RelayerOptions = {}) {
       return;
     }
 
-    const cached = idempotencyCache.get(body.idempotencyKey);
+    const idempotencyScopeKey = `${body.userId}:${body.idempotencyKey}`;
+    const cached = idempotencyCache.get(idempotencyScopeKey);
     if (cached) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, signature: cached.signature, deduplicated: true }));
@@ -405,7 +412,11 @@ export function createRelayerServer(options: RelayerOptions = {}) {
 
     try {
       const result = await submitBet(body);
-      idempotencyCache.set(body.idempotencyKey, result);
+      if (idempotencyCache.size >= 10_000) {
+        const oldest = idempotencyCache.keys().next().value;
+        if (oldest !== undefined) idempotencyCache.delete(oldest);
+      }
+      idempotencyCache.set(idempotencyScopeKey, result);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, signature: result.signature }));
     } catch (err) {
@@ -549,12 +560,13 @@ async function defaultClaimWinnings(
   const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
 
   const keypairPath = process.env.RELAYER_KEYPAIR_PATH;
-  const keypairJson = process.env.RELAYER_KEYPAIR || process.env.RELAYER_KEYPAIR_JSON;
-  const secretBytes = keypairJson
-    ? new Uint8Array(JSON.parse(keypairJson) as number[])
+  const keypairEnv = process.env.RELAYER_KEYPAIR || process.env.RELAYER_KEYPAIR_JSON;
+  const rawKeypair = keypairEnv
+    ? (keypairEnv.trim().startsWith('[') ? keypairEnv : fs.readFileSync(keypairEnv, 'utf8'))
     : keypairPath
-      ? new Uint8Array(JSON.parse(fs.readFileSync(keypairPath, 'utf8')) as number[])
+      ? fs.readFileSync(keypairPath, 'utf8')
       : null;
+  const secretBytes = rawKeypair ? new Uint8Array(JSON.parse(rawKeypair) as number[]) : null;
   if (!secretBytes) {
     return { claimedUsdc: 0, message: 'Relayer keypair is not configured.' };
   }

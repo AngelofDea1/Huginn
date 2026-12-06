@@ -20,11 +20,12 @@ async function upstashCommand(command: (string | number)[]) {
 
 export async function POST(request: Request) {
   const internalToken = process.env.HUGINN_INTERNAL_API_TOKEN;
-  if (internalToken) {
-    const auth = request.headers.get("authorization");
-    if (auth !== `Bearer ${internalToken}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!internalToken) {
+    return NextResponse.json({ error: "Internal API token not configured" }, { status: 503 });
+  }
+  const auth = request.headers.get("authorization");
+  if (auth !== `Bearer ${internalToken}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   let body: { platform?: string; chatId?: string; fixtureId?: string };

@@ -345,18 +345,26 @@ export function parseEspnEventScore(
     }>;
   } | null | undefined,
   fetchedAt: number = Date.now(),
-): ProviderScore {
+): SourceScore {
   const statusName = ev?.status?.type?.name ?? '';
   const finished = ESPN_FINISHED_STATUSES.has(statusName);
   const competitors = ev?.competitions?.[0]?.competitors ?? [];
   const home = competitors.find((c) => c.homeAway === 'home');
   const away = competitors.find((c) => c.homeAway === 'away');
+  const status: SourceScore['status'] =
+    statusName === 'STATUS_POSTPONED'
+      ? 'postponed'
+      : statusName === 'STATUS_CANCELED' || statusName === 'STATUS_CANCELLED'
+        ? 'cancelled'
+        : finished
+          ? 'finished'
+          : undefined;
   return {
     source: 'espn',
     homeScore: Number(home?.score ?? 0),
     awayScore: Number(away?.score ?? 0),
     finished,
-    status: statusName || undefined,
+    status,
     fetchedAt,
   };
 }
@@ -365,7 +373,7 @@ export async function fetchEspnScore(
   league: string,
   eventId: string,
   dateYyyymmdd?: string,
-): Promise<ProviderScore> {
+): Promise<SourceScore> {
   const fetchedAt = Date.now();
   try {
     const qs = dateYyyymmdd ? `?dates=${encodeURIComponent(dateYyyymmdd)}` : '';
@@ -447,8 +455,13 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       const decoder = getMarketDecoder();
       const items: TrackedMarket[] = [];
       for (const acc of accounts) {
-        const raw = Buffer.from(acc.account.data[0], 'base64');
-        const m = decoder.decode(raw);
+        let m;
+        try {
+          const raw = Buffer.from(acc.account.data[0], 'base64');
+          m = decoder.decode(raw);
+        } catch {
+          continue;
+        }
         if (m.operator !== op1Pda && m.operator !== op2Pda) continue;
         items.push({
           marketId: m.marketId.toString(),
@@ -642,7 +655,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   createChainDeps(redis)
     .then((deps) => {
+      let tickInFlight = false;
       const runOnce = async () => {
+        if (tickInFlight) return;
+        tickInFlight = true;
         try {
           const res = await runResolverTick(deps);
           lastTickAt = Math.floor(Date.now() / 1000);
@@ -651,6 +667,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           console.log(`[resolver] tick complete: marketsSeen=${res.marketsSeen} actions=${res.actionsTaken}`);
         } catch (err) {
           console.error('[resolver] tick error:', err);
+        } finally {
+          tickInFlight = false;
         }
       };
       void runOnce();
