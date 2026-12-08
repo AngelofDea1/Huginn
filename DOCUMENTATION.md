@@ -14,7 +14,7 @@ Huginn is building a chat-first interface for multiple Solana prediction markets
 ## Current implementation
 
 - `/` explains the product and its two audiences (bettors and market operators).
-- `/markets` and `/markets/[operator]` list live devnet markets from the Huginn Anchor program and read-only Polymarket feeds.
+- `/markets` and `/markets/[operator]` list live devnet markets from the Huginn Anchor program.
 - `/live` displays live football fixtures and scores from the shared cache.
 - `/portfolio` supports wallet connection, test USDC vault deposits/withdrawals, devnet faucet, chat linking, capped chat key management, and active positions.
 - `/for-markets` explains how prediction market operators integrate with Huginn.

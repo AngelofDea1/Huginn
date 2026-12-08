@@ -12,29 +12,32 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://huginn.markets";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.huginnhq.xyz";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  alternates: {
+    canonical: "/",
+  },
   title: {
-    default: "Huginn · Prediction markets in chat",
+    default: "Huginn · Bet on football from your chat",
     template: "%s · Huginn",
   },
   description:
-    "Connect prediction markets to the chat communities where people follow them. Trade on Solana and Polymarket directly from Discord, Telegram, and the web.",
+    "Bet on football from Telegram and Discord. Markets, bets and results live on Solana devnet with test USDC.",
   openGraph: {
     type: "website",
     url: siteUrl,
     siteName: "Huginn",
-    title: "Huginn · Prediction markets in chat",
+    title: "Huginn · Bet on football from your chat",
     description:
-      "Connect prediction markets to the chat communities where people follow them.",
+      "Bet on football from Telegram and Discord. Markets, bets and results live on Solana devnet with test USDC.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Huginn · Prediction markets in chat",
+    title: "Huginn · Bet on football from your chat",
     description:
-      "Connect prediction markets to the chat communities where people follow them.",
+      "Bet on football from Telegram and Discord. Markets, bets and results live on Solana devnet with test USDC.",
   },
   icons: {
     icon: [
@@ -69,7 +72,7 @@ export default function RootLayout({
               applicationCategory: "FinanceApplication",
               operatingSystem: "Web, Discord, Telegram",
               description:
-                "Connect prediction markets to the chat communities where people follow them.",
+                "Bet on football from Telegram and Discord. Markets, bets and results live on Solana devnet with test USDC.",
             }),
           }}
         />

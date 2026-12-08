@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import { formatUsdcAmount } from "@/lib/huginn-chain";
 import { BetSlip } from "@/components/markets/bet-slip";
 import {
@@ -16,13 +15,11 @@ import {
 } from "@/components/markets/types";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
-type Source = "huginn" | "polymarket";
+type Source = "huginn";
 type Day = "all" | "today" | "tomorrow";
 
-type PolyItem = { id: string; title: string; yes: number; closes: string | null; volume: number; url: string };
-
 const SOURCES: Array<{ id: Source; label: string; note: string }> = [
-  { id: "huginn", label: "Huginn", note: "Pre-match football pools. Bet here or from Telegram and Discord." },
+  { id: "huginn", label: "Huginn markets (on-chain, bettable)", note: "Pre-match football pools on Solana devnet. Bet here or from Telegram and Discord." },
 ];
 
 function dayMatch(iso: string, day: Day) {
@@ -34,11 +31,10 @@ function dayMatch(iso: string, day: Day) {
   return day === "today" ? diff === 0 : diff === 1;
 }
 
-export function MarketsExplorer() {
+export function MarketsExplorer({ initialData = null }: { initialData?: MarketsResponse | null }) {
   const [source, setSource] = useState<Source>("huginn");
   const [day, setDay] = useState<Day>("all");
-  const [data, setData] = useState<MarketsResponse | null>(null);
-  const [poly, setPoly] = useState<{ items: PolyItem[]; error?: string } | null>(null);
+  const [data, setData] = useState<MarketsResponse | null>(initialData);
   const [loadError, setLoadError] = useState("");
   const [slip, setSlip] = useState<{ market: MarketRow; outcome: number } | null>(null);
 
@@ -52,18 +48,6 @@ export function MarketsExplorer() {
       });
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    if (source !== "polymarket" || poly) return;
-    const controller = new AbortController();
-    fetch("/api/huginn/polymarket", { cache: "no-store", signal: controller.signal })
-      .then((response) => response.json() as Promise<{ items: PolyItem[]; error?: string }>)
-      .then((payload) => setPoly(payload))
-      .catch(() => {
-        if (!controller.signal.aborted) setPoly({ items: [], error: "Polymarket is not reachable right now." });
-      });
-    return () => controller.abort();
-  }, [source, poly]);
 
   const markets = useMemo(
     () =>
@@ -166,43 +150,6 @@ export function MarketsExplorer() {
                 </article>
               );
             })}
-          </div>
-        </>
-      )}
-
-      {source === "polymarket" && (
-        <>
-          {!poly && <SkeletonGrid />}
-          {poly?.error && <Empty title="Polymarket is unavailable" body={poly.error} />}
-          {poly && !poly.error && poly.items.length === 0 && (
-            <Empty title="No football markets found" body="Polymarket has no open football markets right now." />
-          )}
-          <div className="grid gap-4 md:grid-cols-2">
-            {poly?.items.map((item) => (
-              <article key={item.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5">
-                <div>
-                  <h2 className="m-0 text-base font-medium leading-snug">{item.title}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {item.closes ? `Ends ${new Date(item.closes).toLocaleDateString()}` : "No end date"} ·{" "}
-                    ${item.volume.toLocaleString()} traded
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="m-0 text-sm">
-                    <span className="font-medium">Yes {Math.round(item.yes * 100)}%</span>
-                    <span className="text-muted-foreground"> · No {Math.round((1 - item.yes) * 100)}%</span>
-                  </p>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm text-foreground no-underline hover:border-primary"
-                  >
-                    Open on Polymarket <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </a>
-                </div>
-              </article>
-            ))}
           </div>
         </>
       )}

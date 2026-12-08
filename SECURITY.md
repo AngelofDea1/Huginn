@@ -1,7 +1,10 @@
 # Security Policy
 
 ## Reporting a Vulnerability
-Do not open public issues for security vulnerabilities. Contact the maintainers directly.
+Do not open public issues for security vulnerabilities. Contact the maintainers at `SECURITY_CONTACT_EMAIL` _(Needs owner input)_.
+
+## Scope
+Huginn is an unaudited devnet prototype using test USDC. Do not deploy with real funds or mainnet keys.
 
 ## Secret Management
 - Never commit `.env`, `session*`, `auth_info*`, `creds*`, or `*-keypair.json` files.

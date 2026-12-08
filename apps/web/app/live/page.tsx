@@ -2,7 +2,11 @@ import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { LiveFeed } from "@/components/live/live-feed";
 
-export const metadata = { title: "Live | Huginn" };
+export const metadata = {
+  title: "Live Scores & Fixtures",
+  description: "Live football scores and upcoming fixtures tracked by Huginn on Solana devnet.",
+  alternates: { canonical: "/live/" },
+};
 
 export default function LivePage() {
   return (

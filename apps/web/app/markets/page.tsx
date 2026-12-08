@@ -1,10 +1,28 @@
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { MarketsExplorer } from "@/components/markets/markets-explorer";
+import { GET as getMarkets } from "@/app/api/huginn/markets/route";
+import type { MarketsResponse } from "@/components/markets/types";
 
-export const metadata = { title: "Markets | Huginn" };
+export const dynamic = "force-dynamic";
 
-export default function MarketsPage() {
+export const metadata = {
+  title: "Devnet Markets",
+  description: "On-chain parimutuel football markets on Solana devnet using test USDC.",
+  alternates: { canonical: "/markets/" },
+};
+
+export default async function MarketsPage() {
+  let initialData: MarketsResponse | null = null;
+  try {
+    const res = await getMarkets();
+    if (res.ok) {
+      initialData = (await res.json()) as MarketsResponse;
+    }
+  } catch {
+    initialData = null;
+  }
+
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
       <Navigation />
@@ -15,7 +33,7 @@ export default function MarketsPage() {
             Pick a match, pick an outcome, bet before kickoff.
           </p>
         </div>
-        <MarketsExplorer />
+        <MarketsExplorer initialData={initialData} />
       </section>
       <FooterSection />
     </main>
