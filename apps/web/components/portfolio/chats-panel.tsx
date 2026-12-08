@@ -339,7 +339,7 @@ export function ChatsPanel({ auth }: { auth: SessionApi }) {
           <h2 id="alerts-h" className="m-0 mb-4 font-heading text-2xl font-normal">Alerts</h2>
           <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {[
-              { type: "Live match events", label: "Goals and red cards in your matches" },
+              { type: "Live match events", label: "Live score updates and settlement notices" },
               { type: "Market resolution", label: "Results and winnings" },
             ].map((row) => (
               <li key={row.type} className="flex items-center justify-between gap-4">

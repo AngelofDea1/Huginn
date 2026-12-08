@@ -11,10 +11,13 @@ Program (devnet): [L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu](https://explorer
 
 - **Live site**: https://www.huginnhq.xyz
 - **Program on Solana Explorer (devnet)**: [L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu](https://explorer.solana.com/address/L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu?cluster=devnet)
-- **Technical demo**: _(Needs owner input: `technicalDemoUrl` in `apps/web/lib/links.ts`)_
-- **Pitch video**: _(Needs owner input: `pitchVideoUrl` in `apps/web/lib/links.ts`)_
-- **Settled market example**: _(Needs owner input: `settledExampleFixtureId` and `settledExampleClaimTxUrl` in `apps/web/lib/links.ts`)_
+- **Technical demo**: https://youtu.be/SCq_tfqSSgQ
+- **Pitch video**: https://youtu.be/QRWKfz3oYds
+- **Settled market example**: https://www.huginnhq.xyz/verify/558812 · [Claim tx on Solana Explorer (devnet)](https://explorer.solana.com/tx/4AXELXVdTJ4qv87D5EktHEHVGP1poSqV8DJTzD2zg4K9LhGdPuYs7yToPHJ6dEVJwgP9o5b2v5CEPFQGKPaxKGj5?cluster=devnet)
+- **X posts**: [Official (@HuginnHQ)](https://x.com/HuginnHQ/status/2129809456930107832) · [Builder (@heisastaX)](https://x.com/heisastaX/status/2129814496927457320)
 - **Try it in two minutes**:
+  - **Telegram bot**: https://t.me/huginnHQ_bot
+  - **Discord invite**: https://discord.com/oauth2/authorize?client_id=1577645747535482890&permissions=0&integration_type=0&scope=bot+applications.commands
   1. Connect your Solana wallet on `/portfolio`, request devnet test USDC from the faucet, and deposit into your vault.
   2. Generate a one-time link code on `/portfolio#connect-chat`, set your per-bet and daily caps, and enable chat betting.
   3. In Telegram or Discord, run `/start`, `/link <code>`, `/markets`, `/bet`, `/portfolio`, `/claim`, `/alerts`, `/live`.
