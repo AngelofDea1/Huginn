@@ -19,7 +19,6 @@ target/
 .anchor/
 .next/
 coverage/
-.baileys_auth/
 .wwebjs_auth/
 .wwebjs_cache/
 *-keypair.json

@@ -6,7 +6,7 @@ Prediction market users live in Telegram and Discord, but placing a bet forces t
 ## Solution
 Huginn brings prediction markets directly into Telegram and Discord:
 - **Bet from any chat**: `/markets`, `/bet`, `/portfolio`, `/claim` with delegated, capped chat keys.
-- **Multi-operator platform**: Huginn ships its own Solana parimutuel markets and a read-only Polymarket listing, with an open connector proposal for external markets.
+- **Multi-operator platform**: Huginn ships its own Solana parimutuel markets and a `MarketConnector` interface for external markets (connector SDK and partner onboarding are not yet implemented).
 - **Live alerts & dual-source resolution**: Real-time match alerts to DMs and public evidence-backed settlement.
 
 ## Why Solana

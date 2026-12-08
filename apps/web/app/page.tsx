@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { StatsStrip } from "@/components/landing/stats-strip";
+import { HUGINN_LINKS } from "@/lib/links";
 
 import { AsciiWave } from "@/components/landing/ascii-wave";
 
@@ -16,7 +17,7 @@ const steps = [
   },
   {
     title: "Bet and get paid",
-    body: "Bet before kickoff. Goals reach your DMs live. Winnings land in your vault after the result.",
+    body: "Bet before kickoff. Live score updates and settlement notices reach your DMs. Winnings land in your vault after the result.",
   },
 ];
 
@@ -38,7 +39,7 @@ export default function HomePage() {
             Pick a match, back an outcome and follow the game in Telegram or Discord. Every bet and result
             lives on Solana.
           </p>
-          <div className="mt-2 flex flex-col items-center gap-3 sm:flex-row">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/markets"
               className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-card px-7 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
@@ -46,17 +47,85 @@ export default function HomePage() {
               Browse markets
             </Link>
             <Link
-              href="/portfolio"
+              href="/portfolio#connect-chat"
               className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-base font-semibold text-primary-foreground no-underline transition-colors hover:bg-primary/90"
             >
-              Connect chat
+              Link chat &amp; vault
             </Link>
+            {HUGINN_LINKS.technicalDemoUrl && (
+              <a
+                href={HUGINN_LINKS.technicalDemoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-card px-6 text-base font-semibold text-foreground no-underline transition-colors hover:bg-secondary"
+              >
+                Watch the demo
+              </a>
+            )}
+            <a
+              href={HUGINN_LINKS.githubRepoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-12 items-center justify-center rounded-xl border border-border px-6 text-base font-semibold text-muted-foreground no-underline transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              GitHub
+            </a>
           </div>
-          <p className="m-0 text-sm text-muted-foreground">Devnet with free test USDC.</p>
+          <p className="m-0 text-sm text-muted-foreground">Solana devnet · free test USDC · no real money.</p>
         </div>
       </section>
 
       <StatsStrip />
+
+      <section className="border-t border-border bg-card/40 px-5 py-12" aria-labelledby="v2-strip">
+        <div className="mx-auto max-w-[1120px]">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 id="v2-strip" className="m-0 font-heading text-xl font-normal">
+                What is new in v2
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                v1 delivered live match intelligence in chats. v2 adds non-custodial vaults, delegated capped chat keys,
+                on-chain parimutuel markets, two-source resolution with a 30-minute dispute window, and claim to vault.
+              </p>
+            </div>
+            {(HUGINN_LINKS.telegramBotUrl || HUGINN_LINKS.discordInviteUrl || HUGINN_LINKS.pitchVideoUrl) && (
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {HUGINN_LINKS.telegramBotUrl && (
+                  <a
+                    href={HUGINN_LINKS.telegramBotUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground no-underline hover:bg-primary/90"
+                  >
+                    Open in Telegram
+                  </a>
+                )}
+                {HUGINN_LINKS.discordInviteUrl && (
+                  <a
+                    href={HUGINN_LINKS.discordInviteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground no-underline hover:bg-secondary"
+                  >
+                    Add to Discord
+                  </a>
+                )}
+                {HUGINN_LINKS.pitchVideoUrl && (
+                  <a
+                    href={HUGINN_LINKS.pitchVideoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-muted-foreground no-underline hover:bg-secondary hover:text-foreground"
+                  >
+                    Pitch video
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
 
       <section className="border-t border-border px-5 py-20" aria-labelledby="how">
         <div className="mx-auto max-w-[1120px]">
@@ -70,6 +139,27 @@ export default function HomePage() {
                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{step.body}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-border px-5 py-16" aria-labelledby="why-solana">
+        <div className="mx-auto max-w-[1120px] grid gap-6 md:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-card p-7">
+            <h2 id="why-solana" className="m-0 font-heading text-2xl font-normal">
+              Who it is for
+            </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              Group chats of football fans who already argue over lineups and scores in Telegram and Discord. Instead of
+              leaving the chat for a separate app, you can back a match in seconds from the same thread.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-7">
+            <h2 className="m-0 font-heading text-2xl font-normal">Why Solana</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              Cheap, fast transactions make small match bets practical. Your vault, per-bet cap, and daily spending cap
+              are enforced on-chain by the Anchor program, and only your wallet can withdraw.
+            </p>
           </div>
         </div>
       </section>

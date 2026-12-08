@@ -2,7 +2,11 @@ import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { Portfolio } from "@/components/portfolio/portfolio";
 
-export const metadata = { title: "Portfolio | Huginn" };
+export const metadata = {
+  title: "Portfolio & Chat Vault",
+  description: "Manage your non-custodial vault, delegated chat keys, spending caps, and open bets on Solana devnet.",
+  alternates: { canonical: "/portfolio/" },
+};
 
 export default async function PortfolioPage({
   searchParams,

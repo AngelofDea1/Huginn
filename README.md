@@ -1,9 +1,26 @@
 # Huginn
 
+[![CI](https://github.com/AngelofDea1/Huginn/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelofDea1/Huginn/actions/workflows/ci.yml)
+
 Bet on football from Telegram or Discord. Every market, bet and result lives on Solana devnet with test USDC.
 
-Live site: https://www.huginnhq.xyz
+Live site: https://www.huginnhq.xyz  
 Program (devnet): [L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu](https://explorer.solana.com/address/L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu?cluster=devnet)
+
+## Judge quick path
+
+- **Live site**: https://www.huginnhq.xyz
+- **Program on Solana Explorer (devnet)**: [L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu](https://explorer.solana.com/address/L2oT98Dcwt3YUkyiPn4MTfJyhnEbJohC9W1Zp7gysMu?cluster=devnet)
+- **Technical demo**: https://youtu.be/SCq_tfqSSgQ
+- **Pitch video**: https://youtu.be/QRWKfz3oYds
+- **Settled market example**: https://www.huginnhq.xyz/verify/558812 · [Claim tx on Solana Explorer (devnet)](https://explorer.solana.com/tx/4AXELXVdTJ4qv87D5EktHEHVGP1poSqV8DJTzD2zg4K9LhGdPuYs7yToPHJ6dEVJwgP9o5b2v5CEPFQGKPaxKGj5?cluster=devnet)
+- **X posts**: [Official (@HuginnHQ)](https://x.com/HuginnHQ/status/2129809456930107832) · [Builder (@heisastaX)](https://x.com/heisastaX/status/2129814496927457320)
+- **Try it in two minutes**:
+  - **Telegram bot**: https://t.me/huginnHQ_bot
+  - **Discord invite**: https://discord.com/oauth2/authorize?client_id=1577645747535482890&permissions=0&integration_type=0&scope=bot+applications.commands
+  1. Connect your Solana wallet on `/portfolio`, request devnet test USDC from the faucet, and deposit into your vault.
+  2. Generate a one-time link code on `/portfolio#connect-chat`, set your per-bet and daily caps, and enable chat betting.
+  3. In Telegram or Discord, run `/start`, `/link <code>`, `/markets`, `/bet`, `/portfolio`, `/claim`, `/alerts`, `/live`.
 
 ## What it is
 
@@ -11,16 +28,16 @@ Huginn is a platform layer that puts prediction markets inside the chat apps peo
 
 Markets are pari-mutuel pools: winners split the pool, so a new market opens with no liquidity provider and no seed capital.
 
-## What is new in this hackathon
+## v1 vs v2
 
-What Huginn includes:
-
-- Anchor program with multi-operator markets, user vaults, delegated chat keys with per-bet and daily caps, and permissionless claim and refund.
-- Relayer that submits bets for chat users, with auth, idempotency and pre-kickoff checks.
-- Resolver that locks, proposes and finalizes markets using two independent result sources.
-- Telegram and Discord adapters.
-- Website: Markets, Live, Portfolio, For markets, and a public verify page per market.
-- Website-initiated chat linking with a short code, chat key setup, and a test USDC faucet.
+| Capability | v1 (pre-hackathon) | v2 (hackathon) |
+| --- | --- | --- |
+| Live match intelligence in chats | Yes | Yes |
+| Non-custodial user vaults on Solana | — | Yes |
+| Delegated chat keys with per-bet & daily caps | — | Yes |
+| On-chain parimutuel markets & relayer | — | Yes |
+| Two-source resolution + 30-min dispute window | — | Yes |
+| Public `/verify/[fixtureId]` proof pages & faucet | — | Yes |
 
 ## Status today
 
@@ -53,13 +70,31 @@ resolver (two result sources, lock / propose / finalize)  -----+
 - `apps/web`: Next.js site.
 - `scripts/devnet`: deploy, seed markets, check a market, end-to-end run.
 
+## Trust model and limits
+
+- **Devnet only, unaudited**: Deployed on Solana devnet using test USDC. No real funds are at risk.
+- **Trusted resolver**: The resolver operator proposes and finalizes match outcomes using two independent result sources (`football-data.org` and TheSportsDB).
+- **Dispute window**: 30 minutes between `propose_result` and `finalize_result`.
+- **Protocol fee**: 2% of winning profit only (never charged on principal or refunds).
+- **Capped chat keys**: Delegated chat keys are encrypted at rest and constrained on-chain by per-bet and daily spending caps. Only the vault owner can withdraw.
+
+## Documentation
+
+- [DOCUMENTATION.md](DOCUMENTATION.md): Architecture, current implementation, and connector interface.
+- [INTEGRATION_SETUP.md](INTEGRATION_SETUP.md): Environment variables, Render deployment, and secrets.
+- [docs/PITCH.md](docs/PITCH.md): Product overview and hackathon pitch.
+- [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md): Devnet program and market deployment records.
+- [CHANGELOG.md](CHANGELOG.md): Release history (`2.0.0` and `1.0.0`).
+- [SECURITY.md](SECURITY.md): Security policy and vulnerability reporting.
+- [CONTRIBUTING.md](CONTRIBUTING.md): How to contribute and run checks.
+
 ## Run it locally
 
 Requirements: Node 22.6 or newer, Rust and the Solana toolchain for program tests.
 
 ```bash
-git clone https://github.com/AngelofDea1/huginn.git
-cd huginn
+git clone https://github.com/AngelofDea1/Huginn.git
+cd Huginn
 npm ci
 cp .env.example .env     # fill in the values you have; the site builds without them
 npm run check            # unit tests, typecheck, lint, Rust tests

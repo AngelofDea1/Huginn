@@ -37,6 +37,9 @@ export default function ForMarketsPage() {
 
       <section className="mx-auto w-full max-w-6xl flex-1 px-6 py-16 lg:px-8">
         <div className="mx-auto mb-12 max-w-2xl text-center">
+          <p className="mb-3 inline-flex items-center rounded-full border border-border bg-card px-3 py-1 font-mono text-xs text-muted-foreground">
+            Solana devnet · test USDC · no real money
+          </p>
           <h1 className="m-0 font-heading text-4xl font-normal leading-tight text-foreground sm:text-5xl">
             Bring your prediction market into chat.
           </h1>
@@ -82,7 +85,7 @@ export default function ForMarketsPage() {
                 What your integration provides
               </h2>
               <p className="m-0 mb-5 text-sm leading-relaxed text-muted-foreground">
-                Huginn already ships connectors for its own Solana markets and a read-only Polymarket listing. External teams only need four simple endpoints:
+                Huginn ships the <code className="font-mono text-foreground">MarketConnector</code> interface and its own Solana parimutuel connector. External teams only need four simple endpoints:
               </p>
               <dl className="space-y-3 text-sm">
                 <div className="rounded-xl border border-border/60 bg-background/60 p-3.5">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/landing/navigation";
 import { SystemStatus } from "@/components/landing/system-status";
+import { HUGINN_LINKS } from "@/lib/links";
 
 const footerLinks = {
   Product: [
@@ -11,6 +12,9 @@ const footerLinks = {
   Developers: [
     { href: "/for-markets", label: "For markets" },
     { href: "/docs", label: "Docs" },
+    { href: HUGINN_LINKS.githubRepoUrl, label: "GitHub", external: true },
+  ],
+  Legal: [
     { href: "/legal", label: "Terms and privacy" },
   ],
 };
@@ -36,12 +40,23 @@ export function FooterSection() {
                 <ul className="m-0 list-none space-y-0 p-0">
                   {links.map((link) => (
                     <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        className="inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
-                      >
-                        {link.label}
-                      </Link>
+                      {"external" in link && link.external ? (
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
+                        >
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={link.href}
+                          className="inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
+                        >
+                          {link.label}
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -54,7 +69,7 @@ export function FooterSection() {
           <p className="m-0 text-sm text-muted-foreground">
             Running on Solana devnet with test USDC. No real money is used.{" "}
             <a
-              href="https://explorer.solana.com/address/HuGiNN1111111111111111111111111111111111111?cluster=devnet"
+              href={HUGINN_LINKS.programExplorerUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary underline underline-offset-4 hover:text-primary/80"

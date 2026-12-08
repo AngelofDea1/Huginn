@@ -1,10 +1,34 @@
 import { Navigation } from "@/components/landing/navigation";
 import { FooterSection } from "@/components/landing/footer-section";
 import { MarketsExplorer } from "@/components/markets/markets-explorer";
+import { GET as getMarkets } from "@/app/api/huginn/markets/route";
+import type { MarketsResponse } from "@/components/markets/types";
 
-export const metadata = { title: "Markets | Huginn" };
+export const dynamic = "force-dynamic";
 
-export default function MarketsPage() {
+export const metadata = {
+  title: "Devnet Markets",
+  description: "On-chain parimutuel football markets on Solana devnet using test USDC.",
+  alternates: { canonical: "/markets/" },
+};
+
+export default async function MarketsPage() {
+  let initialData: MarketsResponse | null = null;
+  let initialTimedOut = false;
+  try {
+    const res = await Promise.race([
+      getMarkets(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+    ]);
+    if (res === null) {
+      initialTimedOut = true;
+    } else if (res.ok) {
+      initialData = (await res.json()) as MarketsResponse;
+    }
+  } catch {
+    initialData = null;
+  }
+
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
       <Navigation />
@@ -14,8 +38,13 @@ export default function MarketsPage() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             Pick a match, pick an outcome, bet before kickoff.
           </p>
+          {initialTimedOut && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Devnet markets are taking longer than usual to load. Refreshing in your browser…
+            </p>
+          )}
         </div>
-        <MarketsExplorer />
+        <MarketsExplorer initialData={initialData} />
       </section>
       <FooterSection />
     </main>
