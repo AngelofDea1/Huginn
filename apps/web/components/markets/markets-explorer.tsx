@@ -31,7 +31,13 @@ function dayMatch(iso: string, day: Day) {
   return day === "today" ? diff === 0 : diff === 1;
 }
 
-export function MarketsExplorer({ initialData = null }: { initialData?: MarketsResponse | null }) {
+export function MarketsExplorer({
+  initialData = null,
+  initialTimedOut = false,
+}: {
+  initialData?: MarketsResponse | null;
+  initialTimedOut?: boolean;
+}) {
   const [source, setSource] = useState<Source>("huginn");
   const [day, setDay] = useState<Day>("all");
   const [data, setData] = useState<MarketsResponse | null>(initialData);
@@ -76,7 +82,11 @@ export function MarketsExplorer({ initialData = null }: { initialData?: MarketsR
             </button>
           ))}
         </div>
-        <p className="m-0 max-w-[480px] text-center text-sm text-muted-foreground">{SOURCES.find((item) => item.id === source)?.note}</p>
+        <p className="m-0 max-w-[480px] text-center text-sm text-muted-foreground">
+          {!data && !loadError && initialTimedOut
+            ? "Devnet markets are taking longer than usual to load. Refreshing in your browser…"
+            : SOURCES.find((item) => item.id === source)?.note}
+        </p>
       </div>
 
       {source === "huginn" && (

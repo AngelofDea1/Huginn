@@ -18,7 +18,7 @@ export default async function MarketsPage() {
   try {
     const res = await Promise.race([
       getMarkets(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
     ]);
     if (res === null) {
       initialTimedOut = true;
@@ -38,13 +38,8 @@ export default async function MarketsPage() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             Pick a match, pick an outcome, bet before kickoff.
           </p>
-          {initialTimedOut && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Devnet markets are taking longer than usual to load. Refreshing in your browser…
-            </p>
-          )}
         </div>
-        <MarketsExplorer initialData={initialData} />
+        <MarketsExplorer initialData={initialData} initialTimedOut={initialTimedOut} />
       </section>
       <FooterSection />
     </main>
