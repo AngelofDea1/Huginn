@@ -15,6 +15,7 @@ Huginn is building a chat-first interface for multiple Solana prediction markets
 
 - `/` explains the product and its two audiences (bettors and market operators).
 - `/markets` and `/markets/[operator]` list live devnet markets from the Huginn Anchor program.
+- `huginn-resolver` sends live score updates and settlement notices to subscribed chats; the `AlertDispatcher` for goal and red-card events (`packages/core/src/alerts/dispatcher.ts`) is built and tested but not yet running as a separate live worker.
 - `/live` displays live football fixtures and scores from the shared cache.
 - `/portfolio` supports wallet connection, test USDC vault deposits/withdrawals, devnet faucet, chat linking, capped chat key management, and active positions.
 - `/for-markets` explains how prediction market operators integrate with Huginn.

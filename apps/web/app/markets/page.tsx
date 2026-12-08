@@ -14,9 +14,15 @@ export const metadata = {
 
 export default async function MarketsPage() {
   let initialData: MarketsResponse | null = null;
+  let initialTimedOut = false;
   try {
-    const res = await getMarkets();
-    if (res.ok) {
+    const res = await Promise.race([
+      getMarkets(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+    ]);
+    if (res === null) {
+      initialTimedOut = true;
+    } else if (res.ok) {
       initialData = (await res.json()) as MarketsResponse;
     }
   } catch {
@@ -32,6 +38,11 @@ export default async function MarketsPage() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             Pick a match, pick an outcome, bet before kickoff.
           </p>
+          {initialTimedOut && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Devnet markets are taking longer than usual to load. Refreshing in your browser…
+            </p>
+          )}
         </div>
         <MarketsExplorer initialData={initialData} />
       </section>

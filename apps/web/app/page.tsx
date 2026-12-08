@@ -17,7 +17,7 @@ const steps = [
   },
   {
     title: "Bet and get paid",
-    body: "Bet before kickoff. Goals reach your DMs live. Winnings land in your vault after the result.",
+    body: "Bet before kickoff. Live score updates and settlement notices reach your DMs. Winnings land in your vault after the result.",
   },
 ];
 
