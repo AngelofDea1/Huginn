@@ -185,6 +185,9 @@ export function createDiscordServer({
   fetchImpl = fetch,
   logger = console,
   now = Date.now,
+  // Keeps work alive after the deferred reply is sent. On a serverless host,
+  // pass its waitUntil() so the follow-up message is not cut off.
+  defer = (promise) => promise,
 }) {
   const parsedPublicKey = readPublicKey(publicKey);
 
@@ -230,7 +233,7 @@ export function createDiscordServer({
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
           if ((cmd === "portfolio" || cmd === "claim") && process.env.RELAYER_URL && internalToken) {
             jsonResponse(response, 200, { type: 5, data: { flags: 64 } });
-            void (async () => {
+            void defer((async () => {
               let content = "This Huginn request is temporarily unavailable. Try again shortly.";
               let components;
               try {
@@ -258,7 +261,7 @@ export function createDiscordServer({
                   ...(components ? { components } : {}),
                 }),
               });
-            })().catch((err) => logger.error("Discord deferred cmd webhook failed:", err?.name ?? "Error"));
+            })().catch((err) => logger.error("Discord deferred cmd webhook failed:", err?.name ?? "Error")));
             return;
           }
           const reply = await buildCommandReply(cmd, apiUrl, fetchImpl, {
@@ -278,7 +281,7 @@ export function createDiscordServer({
           const marketId = customId.slice(6).split(":")[0];
           const userId = interaction.member?.user?.id ?? interaction.user?.id ?? "";
           jsonResponse(response, 200, { type: 5, data: { flags: 64 } });
-          void (async () => {
+          void defer((async () => {
             let content = "Could not process claim.";
             try {
               const reply = await buildCommandReply("claim", apiUrl, fetchImpl, {
@@ -297,7 +300,7 @@ export function createDiscordServer({
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
             });
-          })().catch((err) => logger.error("Discord deferred claim failed:", err?.name ?? "Error"));
+          })().catch((err) => logger.error("Discord deferred claim failed:", err?.name ?? "Error")));
           return;
         }
         if (customId.startsWith("pick:")) {
@@ -427,12 +430,12 @@ export function createDiscordServer({
           type: 5,
           ...(isProfileCommand(command) || isRelayerAction ? { data: { flags: 64 } } : {}),
         });
-        void updateDeferredResponse(interaction, apiUrl, fetchImpl, logger, {
+        void defer(updateDeferredResponse(interaction, apiUrl, fetchImpl, logger, {
           profileApiUrl,
           internalToken,
         }).catch((error) => {
           logger.error("Discord deferred response failed:", error?.name ?? "Error");
-        });
+        }));
         return;
       }
 

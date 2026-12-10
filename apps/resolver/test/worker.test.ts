@@ -256,3 +256,30 @@ test('a market more than a day past its result time is re-checked every 6 hours'
   assert.equal(resultRetryDelaySec(m, 4 * 3600), 1800);
   assert.equal(resultRetryDelaySec(m, 30 * 3600), 6 * 3600);
 });
+
+test('without memory between runs, an old waiting market is only checked once per retry period', async () => {
+  let fetches = 0;
+  const notFinished = { source: 'x', homeScore: 0, awayScore: 0, finished: false, fetchedAt: 0 };
+  const run = (now: number) =>
+    runResolverTick({
+      nowSec: () => now,
+      listMarkets: async () => [makeMarket({ status: 1, kickoffAt: 0, minMatchSeconds: 0 })],
+      fetchSources: async () => {
+        fetches += 1;
+        return [notFinished, notFinished] as [typeof notFinished, typeof notFinished];
+      },
+      lockMarket: async () => 'tx',
+      proposeResult: async () => 'tx',
+      finalizeMarket: async () => 'tx',
+      saveEvidence: async () => {},
+      checkWindowSec: 300,
+    });
+  // First 3 hours: every run checks.
+  await run(600);
+  await run(900);
+  assert.equal(fetches, 2);
+  // Between 3 and 24 hours: once per 30 minutes, so one of these six runs.
+  fetches = 0;
+  for (let t = 4 * 3600; t < 4 * 3600 + 1800; t += 300) await run(t);
+  assert.equal(fetches, 1);
+});

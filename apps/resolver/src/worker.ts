@@ -91,6 +91,13 @@ export interface ResolverDeps {
    * not cost Redis commands and API calls every minute forever.
    */
   retryAfter?: Map<string, number>;
+  /**
+   * For hosts that keep no memory between runs (a scheduled HTTP call every few
+   * minutes): the seconds between runs. A waiting market is then only checked
+   * on runs that fall in the first `checkWindowSec` of its retry period, which
+   * gives the same backoff as `retryAfter` without storing anything.
+   */
+  checkWindowSec?: number;
   log?: (msg: string) => void;
 }
 
@@ -162,6 +169,12 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
     const retryAt = deps.retryAfter?.get(m.marketId);
     if (retryAt !== undefined && now < retryAt) {
       continue;
+    }
+    if (!deps.retryAfter && deps.checkWindowSec && m.status === 1) {
+      const delay = resultRetryDelaySec(m, now);
+      if (delay > deps.checkWindowSec && now % delay >= deps.checkWindowSec) {
+        continue;
+      }
     }
 
     const locked = deps.acquireLock ? await deps.acquireLock(m.marketId) : true;
@@ -816,6 +829,39 @@ export function startResolver({ listen = true }: { listen?: boolean } = {}) {
     .catch((err) => {
       console.error('[resolver] failed to initialize chain deps:', err);
     });
+}
+
+let onceDeps: Promise<ResolverDeps> | null = null;
+
+/**
+ * Runs one resolver pass, for hosts that call it on a schedule instead of
+ * keeping a process running. `intervalSec` is how often it is called.
+ * Market seeding runs on the call that falls in the first interval of each hour.
+ */
+export async function runResolverOnce({ intervalSec = 300 }: { intervalSec?: number } = {}) {
+  if (!onceDeps) {
+    const redis =
+      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+        ? new Redis({
+            url: process.env.UPSTASH_REDIS_REST_URL,
+            token: process.env.UPSTASH_REDIS_REST_TOKEN,
+          })
+        : null;
+    onceDeps = createChainDeps(redis).catch((err) => {
+      onceDeps = null;
+      throw err;
+    });
+  }
+  const deps: ResolverDeps = { ...(await onceDeps), checkWindowSec: intervalSec };
+  let seeded = 0;
+  if (Math.floor(Date.now() / 1000) % 3600 < intervalSec) {
+    seeded = await seedUpcomingMarkets().catch((err) => {
+      console.error('[resolver] seedUpcomingMarkets error:', err);
+      return 0;
+    });
+  }
+  const res = await runResolverTick(deps);
+  return { ...res, seeded };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
