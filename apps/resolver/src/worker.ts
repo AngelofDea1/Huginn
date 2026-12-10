@@ -134,6 +134,16 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
       continue;
     }
 
+    // Only touch Redis when this market actually needs an on-chain action this tick.
+    // Taking a lock on every open market every minute burned the Redis quota.
+    const needsAction =
+      (m.status === 0 && now >= m.kickoffAt) ||
+      (m.status === 1 && now >= m.kickoffAt + m.minMatchSeconds) ||
+      (m.status === 2 && m.disputeDeadline > 0 && now >= m.disputeDeadline);
+    if (!needsAction) {
+      continue;
+    }
+
     const locked = deps.acquireLock ? await deps.acquireLock(m.marketId) : true;
     if (!locked) {
       continue;
