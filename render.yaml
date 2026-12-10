@@ -3,7 +3,9 @@ services:
     name: huginn-web
     runtime: node
     branch: main
-    plan: free
+    # Paid ($7/mo) while December's free hours are used up. Can go back to
+    # free from January once nothing pings it every few minutes.
+    plan: starter
     buildCommand: npm ci --include=dev && npm run build:web
     startCommand: npm run start --workspace=@huginn/web
     envVars:
@@ -37,63 +39,18 @@ services:
       - key: NEXT_PUBLIC_DISCORD_INVITE_URL
         sync: false
 
-  - type: web
-    name: huginn-telegram
-    runtime: node
-    branch: main
-    plan: free
-    buildCommand: npm ci
-    startCommand: npm run start --workspace=@huginn/telegram-adapter
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NODE_VERSION
-        value: 24.14.0
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
-      - key: TELEGRAM_WEBHOOK_SECRET
-        sync: false
-      - key: HUGINN_API_URL
-        sync: false
-      - key: HUGINN_PROFILE_API_URL
-        value: https://huginn-web-xyx1.onrender.com
-      - key: HUGINN_INTERNAL_API_TOKEN
-        sync: false
-
-  - type: web
-    name: huginn-discord
-    runtime: node
-    branch: main
-    plan: free
-    buildCommand: npm ci
-    startCommand: npm run start --workspace=@huginn/discord-adapter
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NODE_VERSION
-        value: 24.14.0
-      - key: DISCORD_APPLICATION_ID
-        sync: false
-      - key: DISCORD_BOT_TOKEN
-        sync: false
-      - key: DISCORD_PUBLIC_KEY
-        sync: false
-      - key: HUGINN_API_URL
-        sync: false
-      - key: HUGINN_PROFILE_API_URL
-        value: https://huginn-web-xyx1.onrender.com
-      - key: HUGINN_INTERNAL_API_TOKEN
-        sync: false
-
+  # One service runs the whole backend: relayer, Telegram webhook, Discord
+  # interactions and the resolver loop (apps/relayer/src/combined.ts).
+  # It keeps the huginn-relayer name and URL so RELAYER_URL does not change.
+  # Telegram webhook:      https://huginn-relayer.onrender.com/telegram/webhook
+  # Discord interactions:  https://huginn-relayer.onrender.com/discord/interactions
   - type: web
     name: huginn-relayer
     runtime: node
     branch: main
-    plan: free
+    plan: starter
     buildCommand: npm ci
-    startCommand: npm run start --workspace=@huginn/relayer
+    startCommand: npm run start:combined --workspace=@huginn/relayer
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -110,34 +67,35 @@ services:
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
-
       - key: FAUCET_KEYPAIR
         sync: false
       - key: HUGINN_USDC_MINT
         sync: false
-
-  - type: web
-    name: huginn-resolver
-    runtime: node
-    branch: main
-    plan: free
-    buildCommand: npm ci
-    startCommand: npm run start --workspace=@huginn/resolver
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NODE_VERSION
-        value: 24.14.0
-      - key: SOLANA_RPC_URL
-        value: https://api.devnet.solana.com
+      # Telegram (from the old huginn-telegram service)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      # Discord (from the old huginn-discord service)
+      - key: DISCORD_APPLICATION_ID
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      # Shared by the bots
+      - key: HUGINN_API_URL
+        sync: false
+      - key: HUGINN_PROFILE_API_URL
+        value: https://huginn-web-xyx1.onrender.com
+      - key: RELAYER_URL
+        value: https://huginn-relayer.onrender.com
+      # Resolver (from the old huginn-resolver service)
+      - key: RESOLVER_KEYPAIR
+        sync: false
       - key: API_FOOTBALL_KEY
         sync: false
       - key: FOOTBALL_DATA_API_KEY
-        sync: false
-      - key: UPSTASH_REDIS_REST_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
 
   - type: cron

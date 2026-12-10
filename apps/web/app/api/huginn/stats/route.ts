@@ -17,7 +17,14 @@ function rpcUrl() {
   );
 }
 
+// SCAN costs up to 20 Redis commands per call, and the landing page asks for
+// stats on every visit, so keep the count for 10 minutes.
+let linkedUsersCache: { at: number; value: number } | null = null;
+
 async function linkedUsers(): Promise<number | null> {
+  if (linkedUsersCache && Date.now() - linkedUsersCache.at < 10 * 60_000) {
+    return linkedUsersCache.value;
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
@@ -34,6 +41,7 @@ async function linkedUsers(): Promise<number | null> {
       cursor = next;
       if (String(cursor) === "0") break;
     }
+    linkedUsersCache = { at: Date.now(), value: total };
     return total;
   } catch {
     return null;

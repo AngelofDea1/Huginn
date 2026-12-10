@@ -84,7 +84,22 @@ export interface ResolverDeps {
   getEvidence?: (marketId: string) => Promise<ResolutionEvidence | null>;
   acquireLock?: (marketId: string) => Promise<boolean>;
   releaseLock?: (marketId: string) => Promise<void>;
+  /**
+   * Per-market "do not re-check before" times (unix seconds), kept in memory.
+   * A market whose result sources are not ready yet is retried with a backoff
+   * instead of every tick, so a match that never gets a second source does
+   * not cost Redis commands and API calls every minute forever.
+   */
+  retryAfter?: Map<string, number>;
   log?: (msg: string) => void;
+}
+
+/** How long to wait before re-checking a market whose result is not ready. */
+export function resultRetryDelaySec(market: TrackedMarket, now: number): number {
+  const sinceEarliestResult = now - (market.kickoffAt + market.minMatchSeconds);
+  if (sinceEarliestResult < 3 * 3600) return 5 * 60; // first 3 hours: every 5 minutes
+  if (sinceEarliestResult < 24 * 3600) return 30 * 60; // same day: every 30 minutes
+  return 6 * 3600; // older than a day: every 6 hours
 }
 
 export function scoreToOutcome(homeScore: number, awayScore: number): MatchOutcome {
@@ -144,6 +159,11 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
       continue;
     }
 
+    const retryAt = deps.retryAfter?.get(m.marketId);
+    if (retryAt !== undefined && now < retryAt) {
+      continue;
+    }
+
     const locked = deps.acquireLock ? await deps.acquireLock(m.marketId) : true;
     if (!locked) {
       continue;
@@ -167,6 +187,7 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
         ) {
           const reason = `match ${primary.status || secondary.status}; manual review required`;
           if (deps.savePendingNote) await deps.savePendingNote(m.marketId, reason);
+          deps.retryAfter?.set(m.marketId, now + 6 * 3600);
           log(`[resolver] skip propose market=${m.marketId}: ${reason}`);
           continue;
         }
@@ -192,10 +213,12 @@ export async function runResolverTick(deps: ResolverDeps): Promise<{
               ? 'waiting for second source'
               : `sources disagree (${primary.homeScore}-${primary.awayScore} vs ${secondary.homeScore}-${secondary.awayScore})`;
           if (deps.savePendingNote) await deps.savePendingNote(m.marketId, reason);
+          deps.retryAfter?.set(m.marketId, now + resultRetryDelaySec(m, now));
           log(`[resolver] skip propose market=${m.marketId}: ${reason}`);
           continue;
         }
 
+        deps.retryAfter?.delete(m.marketId);
         const proposeTx = await deps.proposeResult(m, evidence.outcome);
         evidence.proposedAt = now;
         evidence.disputeWindowSeconds = Math.max(0, m.disputeDeadline - now);
@@ -429,6 +452,18 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
   const [op2Pda] = await findOperatorPda({ operatorId: 2n });
 
   let cachedMarkets: { at: number; items: TrackedMarket[] } | null = null;
+  // Fixture-to-source mappings rarely change: cache them (misses too) for 30 minutes.
+  const mappingCache = new Map<string, { at: number; value: unknown }>();
+  async function cachedGet<T>(key: string): Promise<T | null> {
+    if (!redis) return null;
+    const hit = mappingCache.get(key);
+    if (hit && Date.now() - hit.at < 30 * 60_000) return hit.value as T | null;
+    const value = await redis.get<T>(key).catch(() => null);
+    mappingCache.set(key, { at: Date.now(), value });
+    return value;
+  }
+  // Only write a pending note when it changes.
+  const lastPendingNote = new Map<string, string>();
 
   async function sendTx(ix: Parameters<typeof appendTransactionMessageInstructions>[0][number]) {
     const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
@@ -498,16 +533,14 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
     },
     fetchSources: async (fixtureId) => {
       const fd = await fetchFootballDataScore(fixtureId);
-      const tsdbId = redis
-        ? await redis.get<number>(`huginn:fixturemap:${fixtureId}`).catch(() => null)
-        : null;
+      const tsdbId = await cachedGet<number>(`huginn:fixturemap:${fixtureId}`);
       if (tsdbId) {
         return [fd, await fetchTheSportsDbScore(Number(tsdbId))];
       }
 
-      const espnRaw = redis
-        ? await redis.get<string | { league: string; eventId: string; date?: string }>(`huginn:espnmap:${fixtureId}`).catch(() => null)
-        : null;
+      const espnRaw = await cachedGet<string | { league: string; eventId: string; date?: string }>(
+        `huginn:espnmap:${fixtureId}`,
+      );
       if (espnRaw) {
         const espn = typeof espnRaw === 'string'
           ? (JSON.parse(espnRaw) as { league: string; eventId: string; date?: string })
@@ -554,11 +587,13 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       if (redis) {
         await redis.set(`huginn:evidence:${evidence.marketId}`, JSON.stringify(evidence));
         await redis.del(`huginn:evidence:${evidence.marketId}:pending`);
+        lastPendingNote.delete(evidence.marketId);
       }
     },
     savePendingNote: async (marketId, note) => {
-      if (redis) {
+      if (redis && lastPendingNote.get(marketId) !== note) {
         await redis.set(`huginn:evidence:${marketId}:pending`, note);
+        lastPendingNote.set(marketId, note);
       }
     },
     notifySubscribers: async (fixtureId, eventKey, message) => {
@@ -619,12 +654,14 @@ export async function createChainDeps(redis: Redis | null): Promise<ResolverDeps
       return typeof raw === 'string' ? (JSON.parse(raw) as ResolutionEvidence) : (raw as ResolutionEvidence);
     },
     acquireLock: async (marketId) => {
-      if (!redis) return true;
+      // One resolver process runs at a time, so Redis locks only cost commands.
+      // Set RESOLVER_REDIS_LOCKS=1 if you ever run more than one resolver.
+      if (!redis || process.env.RESOLVER_REDIS_LOCKS !== '1') return true;
       const res = await redis.set(`huginn:lock:resolver:${marketId}`, '1', { nx: true, ex: 60 });
       return res === 'OK';
     },
     releaseLock: async (marketId) => {
-      if (redis) {
+      if (redis && process.env.RESOLVER_REDIS_LOCKS === '1') {
         await redis.del(`huginn:lock:resolver:${marketId}`);
       }
     },
@@ -698,7 +735,12 @@ async function seedUpcomingMarkets(): Promise<number> {
   return seeded;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/**
+ * Starts the resolver loop. With `listen: true` it also serves /health on PORT
+ * (the standalone huginn-resolver service). The combined backend calls it with
+ * `listen: false` and serves its own /health.
+ */
+export function startResolver({ listen = true }: { listen?: boolean } = {}) {
   const port = Number(process.env.PORT || 3002);
   const redis =
     process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
@@ -712,7 +754,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let marketsSeen = 0;
   let actionsLastHour = 0;
 
-  http
+  if (listen) http
     .createServer((req, res) => {
       if (req.url === '/health') {
         res.writeHead(200, { 'content-type': 'application/json' });
@@ -738,7 +780,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     });
 
   createChainDeps(redis)
-    .then((deps) => {
+    .then((baseDeps) => {
+      const deps: ResolverDeps = { ...baseDeps, retryAfter: new Map() };
       let tickInFlight = false;
       let tickCount = 0;
       const runOnce = async () => {
@@ -773,4 +816,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     .catch((err) => {
       console.error('[resolver] failed to initialize chain deps:', err);
     });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  startResolver();
 }

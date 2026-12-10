@@ -217,3 +217,42 @@ test('crash between lock and propose recovers on next tick', async () => {
   assert.equal(status, 2);
   assert.deepEqual(proposed, ['1001:HOME']);
 });
+
+test('a market waiting for its second source is retried with a backoff, not every tick', async () => {
+  let fetches = 0;
+  let notes = 0;
+  const retryAfter = new Map<string, number>();
+  const notFinished = { source: 'x', homeScore: 0, awayScore: 0, finished: false, fetchedAt: 0 };
+  const deps = (now: number) => ({
+    nowSec: () => now,
+    listMarkets: async () => [makeMarket({ status: 1, kickoffAt: 1000, minMatchSeconds: 6300 })],
+    fetchSources: async () => {
+      fetches += 1;
+      return [notFinished, notFinished] as [typeof notFinished, typeof notFinished];
+    },
+    lockMarket: async () => 'tx',
+    proposeResult: async () => 'tx',
+    finalizeMarket: async () => 'tx',
+    saveEvidence: async () => {},
+    savePendingNote: async () => {
+      notes += 1;
+    },
+    retryAfter,
+  });
+  const first = 1000 + 6300;
+  await runResolverTick(deps(first));
+  await runResolverTick(deps(first + 60));
+  await runResolverTick(deps(first + 120));
+  assert.equal(fetches, 1);
+  await runResolverTick(deps(first + 5 * 60));
+  assert.equal(fetches, 2);
+  assert.equal(notes, 2);
+});
+
+test('a market more than a day past its result time is re-checked every 6 hours', async () => {
+  const { resultRetryDelaySec } = await import('../src/worker.ts');
+  const m = makeMarket({ kickoffAt: 0, minMatchSeconds: 0 });
+  assert.equal(resultRetryDelaySec(m, 60), 300);
+  assert.equal(resultRetryDelaySec(m, 4 * 3600), 1800);
+  assert.equal(resultRetryDelaySec(m, 30 * 3600), 6 * 3600);
+});

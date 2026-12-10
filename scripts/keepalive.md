@@ -1,11 +1,15 @@
-# Render Keep-Alive Plan
+# Why there is no keep-alive any more
 
-Free Render web services spin down after 15 minutes of inactivity. To keep all five services awake for the hackathon demo, configure an external monitor (UptimeRobot or cron-job.org) to send a `GET` request every 10 minutes to each service's health endpoint:
+Render gives a workspace 750 free instance hours a month, shared by every free
+service in it. Pinging five free services every 10 to 14 minutes kept all five
+awake around the clock, which is about 120 hours a day, so the month's hours
+ran out after about six days and Render suspended every free service
+(December 10, 2026).
 
-1. `huginn-web`: `https://huginn-web-xyx1.onrender.com/api/health`
-2. `huginn-telegram`: `https://huginn-telegram.onrender.com/health`
-3. `huginn-discord`: `https://huginn-discord.onrender.com/health`
-4. `huginn-relayer`: `https://huginn-relayer.onrender.com/health`
-5. `huginn-resolver`: `https://huginn-resolver.onrender.com/health`
+The backend now runs as one service (`huginn-relayer`, started with
+`npm run start:combined --workspace=@huginn/relayer`) on a paid instance, which
+never sleeps and needs no pings. Its health check is
+`https://huginn-relayer.onrender.com/health`.
 
-Daily market seeding (`scripts/devnet/seed-markets.ts`) is configured as a Render `cron` job in `render.yaml` so it runs independently of web service sleep state.
+Do not add pings for free services. A free service that is pinged around the
+clock uses 744 of the workspace's 750 hours by itself.
